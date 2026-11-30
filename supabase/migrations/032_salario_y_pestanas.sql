@@ -130,3 +130,5 @@ begin
 end $$;
 
 revoke all on function private.puede_salario(bigint), private.permutas_activas() from public, anon, authenticated;
+revoke execute on function public.salario_datos(bigint), public.guardar_pago(bigint,text,date,date,jsonb,jsonb), public.borrar_pago(bigint,text,date),
+  public.guardar_salario_personal(bigint,jsonb), public.guardar_salario_general(jsonb), public.guardar_pestanas(jsonb) from public, anon;
