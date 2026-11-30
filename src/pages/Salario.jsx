@@ -95,9 +95,9 @@ export default function Salario({ cuenta, avisar }) {
               { id: 'planilla', texto: 'Planilla' }, { id: 'sp', texto: 'Servicios Profesionales' },
             ]} />
           )}
-          <Resumen planilla={planilla} sp={sp} tipo={tipoVisible} />
+          <Resumen key={tipoVisible} pagos={lista} tipo={tipoVisible} />
           <section className="space-y-2" aria-label="Pagos">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Pagos</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{tipoVisible === 'sp' ? 'Pagos de Servicios Profesionales (mensuales)' : 'Pagos de planilla (quincenales)'}</h2>
             {[...lista].reverse().map((p) => <TarjetaPago key={p.clave} p={p} tipo={tipoVisible} onClick={() => setAbierto(p.clave)} />)}
           </section>
           <p className="text-center text-xs text-slate-500">Cálculo estimado según tu horario y las tarifas configuradas. Revisa y corrige si tu boleta dice otra cosa.</p>
@@ -122,59 +122,122 @@ export default function Salario({ cuenta, avisar }) {
   )
 }
 
-// ---------------------------------------------------------------- resumen + gráfica
-function Resumen({ planilla, sp, tipo }) {
+// ---------------------------------------------------------------- siguiente pago + evolución (por tipo: planilla quincenal o SP mensual)
+const leerGrafica = () => { try { return localStorage.getItem('chambea.salario.grafica') || 'linea' } catch { return 'linea' } }
+
+function Resumen({ pagos, tipo }) {
   const hoyIso = hoy()
-  const todos = [...planilla.map((p) => ({ ...p, t: 'planilla' })), ...sp.map((p) => ({ ...p, t: 'sp' }))]
-  const proximo = todos.filter((p) => p.fechaPago >= hoyIso).sort((a, b) => a.fechaPago.localeCompare(b.fechaPago))[0]
-  // Ingresos netos por mes de pago (planilla + SP apiladas)
-  const meses = [...new Set(todos.map((p) => p.fechaPago.slice(0, 7)))].sort().slice(-12)
-  const porMes = meses.map((m) => ({
-    mes: m,
-    planilla: planilla.filter((p) => p.fechaPago.slice(0, 7) === m).reduce((s, p) => s + p.neto, 0),
-    sp: sp.filter((p) => p.fechaPago.slice(0, 7) === m).reduce((s, p) => s + p.neto, 0),
-  }))
-  const max = Math.max(1, ...porMes.map((m) => m.planilla + m.sp))
-  const deTipo = tipo === 'sp' ? sp : planilla
-  const bruto = deTipo.reduce((s, p) => s + p.total, 0)
-  const desc = deTipo.reduce((s, p) => s + (tipo === 'sp' ? p.retencion : p.descuentos), 0)
-  const neto = deTipo.reduce((s, p) => s + p.neto, 0)
+  const [forma, setForma] = useState(leerGrafica)
+  const [sel, setSel] = useState(null) // pago señalado en la gráfica
+  useEffect(() => { try { localStorage.setItem('chambea.salario.grafica', forma) } catch { /* nada */ } }, [forma])
+  const sp = tipo === 'sp'
+  const color = sp ? 'var(--color-sp, #5b4bc4)' : 'var(--color-planilla, #0f6b55)'
+  const siguiente = pagos.filter((p) => p.fechaPago >= hoyIso).sort((a, b) => a.fechaPago.localeCompare(b.fechaPago))[0]
+  const anterior = [...pagos].filter((p) => p.fechaPago < hoyIso).sort((a, b) => b.fechaPago.localeCompare(a.fechaPago))[0]
+  const serie = [...pagos].sort((a, b) => a.fechaPago.localeCompare(b.fechaPago)).slice(-12)
+  const bruto = pagos.reduce((x, p) => x + p.total, 0)
+  const desc = pagos.reduce((x, p) => x + (sp ? p.retencion : p.descuentos), 0)
+  const neto = pagos.reduce((x, p) => x + p.neto, 0)
+  const diferencia = siguiente && anterior ? siguiente.neto - anterior.neto : null
+  const etiqueta = (p) => (sp ? mesCorto(`${p.mes}-01`) : `${Number(p.fechaPago.slice(8))} ${mesCorto(p.fechaPago)}`)
+
+  // Gráfica en SVG: un punto (o barra) por pago; los pagos que aún no llegan van punteados
+  const W = 320, H = 150, IZQ = 6, DER = 6, ARR = 22, ABA = 22
+  const max = Math.max(1, ...serie.map((p) => p.neto)) * 1.12
+  const ancho = (W - IZQ - DER) / Math.max(1, serie.length)
+  const x = (i) => IZQ + ancho * i + ancho / 2
+  const y = (v) => ARR + (H - ARR - ABA) * (1 - v / max)
+  const puntos = serie.map((p, i) => [x(i), y(p.neto)])
+  const futuro = (p) => p.fechaPago >= hoyIso
+  const iPrimerFuturo = serie.findIndex(futuro)
+  const tramo = (a, b) => puntos.slice(a, b).map(([px, py], k) => `${k ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(' ')
+  const corte = iPrimerFuturo < 0 ? serie.length : Math.max(1, iPrimerFuturo)
+  const area = puntos.length > 1 ? `${tramo(0, puntos.length)} L${puntos[puntos.length - 1][0].toFixed(1)},${H - ABA} L${puntos[0][0].toFixed(1)},${H - ABA} Z` : ''
+  const marcado = sel != null ? serie[sel] : null
+
   return (
-    <section className="tarjeta space-y-4" aria-labelledby="t-resumen">
-      {proximo && (
-        <div className="rounded-2xl bg-marca p-4 text-sobre-marca">
-          <p className="text-xs font-semibold uppercase tracking-wide opacity-80">Próximo pago · {proximo.t === 'sp' ? 'Servicios Profesionales' : 'Planilla'}</p>
-          <p className="mono mt-1 text-3xl font-bold">{dinero(proximo.neto)}</p>
-          <p className="text-sm opacity-90 first-letter:uppercase">{fechaCorta(proximo.fechaPago)}{proximo.fechaPago === hoyIso ? ' · hoy' : ''}</p>
-        </div>
+    <>
+      {siguiente && (
+        <section className="rounded-2xl p-4 text-white shadow-sm" aria-label="Siguiente pago"
+          style={{ background: sp ? 'linear-gradient(135deg, #5b4bc4, #3f3291)' : 'linear-gradient(135deg, #0f6e56, #0a4d3c)' }}>
+          <p className="text-xs font-semibold uppercase tracking-wide opacity-85">Siguiente pago · {sp ? 'Servicios Profesionales' : 'Planilla'}</p>
+          <div className="mt-1 flex items-end justify-between gap-3">
+            <p className="mono text-3xl font-bold leading-none">{dinero(siguiente.neto)}</p>
+            {diferencia != null && Math.abs(diferencia) >= 0.01 && (
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold">{diferencia > 0 ? '▲' : '▼'} {dinero(Math.abs(diferencia))} vs. el anterior</span>
+            )}
+          </div>
+          <p className="mt-1 text-sm opacity-90 first-letter:uppercase">
+            {fechaCorta(siguiente.fechaPago)}{siguiente.fechaPago === hoyIso ? ' · hoy' : ''} · {sp ? `turnos de ${mesLargo(`${siguiente.mes}-01`)}` : `extras del ${rango(siguiente.quincena)}`}
+          </p>
+          <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-white/25 pt-2 text-center text-xs">
+            <div><dt className="opacity-80">Devengado</dt><dd className="mono font-semibold">{dinero(siguiente.total)}</dd></div>
+            <div><dt className="opacity-80">{sp ? 'Renta' : 'Descuentos'}</dt><dd className="mono font-semibold">−{dinero(sp ? siguiente.retencion : siguiente.descuentos)}</dd></div>
+            <div><dt className="opacity-80">{sp ? 'Turnos' : 'Extras'}</dt><dd className="mono font-semibold">{sp ? siguiente.turnos.length : dinero(siguiente.extras)}</dd></div>
+          </dl>
+        </section>
       )}
-      <h2 id="t-resumen" className="flex items-center gap-2 font-bold text-slate-900"><Icono n="grafica" size={20} className="text-marca-texto" />Ingresos por mes</h2>
-      <div className="flex h-36 items-end gap-1.5" role="img" aria-label={`Neto por mes: ${porMes.map((m) => `${mesLargo(`${m.mes}-01`)} ${dinero(m.planilla + m.sp)}`).join(', ')}`}>
-        {porMes.map((m) => {
-          const total = m.planilla + m.sp
-          return (
-            <div key={m.mes} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${mesLargo(`${m.mes}-01`)}: ${dinero(total)}`}>
-              <span className="mono text-[10px] text-slate-500">{total >= 1000 ? `${(total / 1000).toFixed(1)}k` : Math.round(total)}</span>
-              <div className="flex w-full max-w-12 flex-col overflow-hidden rounded-t-lg" style={{ height: `${Math.max(4, (total / max) * 100)}%` }}>
-                {m.sp > 0 && <div className="bg-sp transition-all duration-700" style={{ flexGrow: m.sp }} />}
-                {m.planilla > 0 && <div className="bg-planilla transition-all duration-700" style={{ flexGrow: m.planilla }} />}
-              </div>
-              <span className="text-[10px] font-semibold capitalize text-slate-600">{mesCorto(`${m.mes}-01`)}</span>
-            </div>
-          )
-        })}
-      </div>
-      <div className="flex gap-4 text-xs text-slate-600">
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-planilla" />Planilla</span>
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-sp" />Servicios Profesionales</span>
-      </div>
-      <dl className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center">
-        <div><dt className="text-xs text-slate-500">Devengado</dt><dd className="mono font-semibold text-slate-900">{dinero(bruto)}</dd></div>
-        <div><dt className="text-xs text-slate-500">{tipo === 'sp' ? 'Renta' : 'Descuentos'}</dt><dd className="mono font-semibold text-red-700">−{dinero(desc)}</dd></div>
-        <div><dt className="text-xs text-slate-500">Neto</dt><dd className="mono font-bold text-marca-texto">{dinero(neto)}</dd></div>
-      </dl>
-      <p className="-mt-2 text-center text-[11px] text-slate-500">Totales de {tipo === 'sp' ? 'Servicios Profesionales' : 'planilla'} desde noviembre</p>
-    </section>
+
+      <section className="tarjeta space-y-3" aria-labelledby="t-evolucion">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="t-evolucion" className="flex items-center gap-2 font-bold text-slate-900">
+            <Icono n="grafica" size={20} className={sp ? 'text-sp' : 'text-planilla'} />{sp ? 'Pagos mensuales' : 'Pagos quincenales'}
+          </h2>
+          <Segmentado compacto etiqueta="Tipo de gráfica" valor={forma} onCambio={setForma} className="w-36" opciones={[
+            { id: 'linea', texto: 'Línea' }, { id: 'barras', texto: 'Barras' },
+          ]} />
+        </div>
+        <p className="mono h-5 text-center text-sm text-slate-700" aria-live="polite">
+          {marcado ? <>{fechaCorta(marcado.fechaPago)} · <b>{dinero(marcado.neto)}</b>{futuro(marcado) ? ' · estimado' : ''}</> : <span className="text-xs text-slate-500">Toca un {forma === 'linea' ? 'punto' : 'barra'} para ver el detalle</span>}
+        </p>
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Neto por pago: ${serie.map((p) => `${etiqueta(p)} ${dinero(p.neto)}`).join(', ')}`}>
+          <defs>
+            <linearGradient id={`relleno-${tipo}`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity="0.25" /><stop offset="100%" stopColor={color} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[0.25, 0.5, 0.75, 1].map((f) => <line key={f} x1={IZQ} x2={W - DER} y1={y(max * f / 1.12)} y2={y(max * f / 1.12)} stroke="currentColor" className="text-slate-200" strokeDasharray="2 3" />)}
+          {forma === 'linea' ? (
+            <>
+              {area && <path d={area} fill={`url(#relleno-${tipo})`} className="transition-all duration-700" />}
+              <path d={tramo(0, corte)} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+              {corte < puntos.length && <path d={tramo(corte - 1, puntos.length)} fill="none" stroke={color} strokeWidth="2" strokeDasharray="4 4" />}
+              {serie.map((p, i) => (
+                <g key={p.clave} onClick={() => setSel(sel === i ? null : i)} className="cursor-pointer">
+                  <circle cx={x(i)} cy={y(p.neto)} r="14" fill="transparent" />
+                  <circle cx={x(i)} cy={y(p.neto)} r={sel === i ? 6 : 4.5} fill={futuro(p) ? 'var(--color-superficie, #fff)' : color} stroke={color} strokeWidth="2" className="transition-all" />
+                </g>
+              ))}
+            </>
+          ) : serie.map((p, i) => {
+            const bw = Math.min(28, ancho * 0.62)
+            return (
+              <rect key={p.clave} x={x(i) - bw / 2} y={y(p.neto)} width={bw} height={Math.max(2, H - ABA - y(p.neto))} rx="4"
+                fill={color} opacity={futuro(p) ? 0.4 : sel === i ? 1 : 0.85} stroke={futuro(p) ? color : 'none'} strokeDasharray={futuro(p) ? '3 3' : undefined}
+                onClick={() => setSel(sel === i ? null : i)} className="cursor-pointer transition-all duration-500" />
+            )
+          })}
+          {serie.map((p, i) => (
+            <text key={p.clave} x={x(i)} y={y(p.neto) - 9} textAnchor="middle" className="mono fill-slate-500" fontSize="8.5">
+              {p.neto >= 1000 ? `${(p.neto / 1000).toFixed(1)}k` : Math.round(p.neto)}
+            </text>
+          ))}
+          {serie.map((p, i) => (
+            <text key={p.clave} x={x(i)} y={H - 6} textAnchor="middle" className={futuro(p) ? 'fill-slate-400' : 'fill-slate-600'} fontSize="8.5" fontWeight="600">{etiqueta(p)}</text>
+          ))}
+        </svg>
+        <p className="flex items-center justify-center gap-3 text-[11px] text-slate-500">
+          <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />Pagado</span>
+          <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full border-2 bg-superficie" style={{ borderColor: color }} />Estimado (aún no llega)</span>
+        </p>
+        <dl className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center">
+          <div><dt className="text-xs text-slate-500">Devengado</dt><dd className="mono font-semibold text-slate-900">{dinero(bruto)}</dd></div>
+          <div><dt className="text-xs text-slate-500">{sp ? 'Renta' : 'Descuentos'}</dt><dd className="mono font-semibold text-red-700">−{dinero(desc)}</dd></div>
+          <div><dt className="text-xs text-slate-500">Neto</dt><dd className={`mono font-bold ${sp ? 'text-sp' : 'text-planilla'}`}>{dinero(neto)}</dd></div>
+        </dl>
+        <p className="-mt-1 text-center text-[11px] text-slate-500">Totales de {sp ? 'Servicios Profesionales' : 'planilla'} desde noviembre · {pagos.length} {pagos.length === 1 ? 'pago' : 'pagos'}</p>
+      </section>
+    </>
   )
 }
 
