@@ -1,6 +1,6 @@
 // Cálculo de salario: reconoce los turnos del horario y calcula cada pago (planilla quincenal y SP mensual).
 // Cada quien ve lo suyo; la administración puede elegir a cualquier persona. Todo se puede corregir a mano y guardar.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import Icono from '../components/Icono'
 import { Cargando, Hoja, Interruptor, confirmar } from '../components/ui'
 import { Segmentado } from '../components/turnos'
@@ -14,7 +14,6 @@ import {
   CATEGORIAS, unirConfig, pagosPlanilla, pagosSP, dinero, nombreFestivo, masDias, duracion,
 } from '../lib/salario'
 
-const DESDE = '2026-11-01' // primeros turnos cargados en Chambea
 const rango = (q) => `${Number(q.desde.slice(8))}–${Number(q.hasta.slice(8))} ${mesCorto(q.desde)}`
 const horasTexto = (h) => (Number.isInteger(h) ? `${h} h` : `${h.toFixed(2).replace(/0$/, '')} h`)
 
@@ -37,7 +36,7 @@ export default function Salario({ cuenta, avisar }) {
       const [d, t] = await Promise.all([
         rpc('salario_datos', { p_persona: personaId }),
         supabase.from('turnos').select('id, seccion, fecha, inicio, fin, etiqueta, anulado, observacion, es_cambio')
-          .eq('persona_id', personaId).gte('fecha', DESDE).order('inicio').then(({ data, error: e }) => { if (e) throw e; return data }),
+          .eq('persona_id', personaId).order('inicio').limit(5000).then(({ data, error: e }) => { if (e) throw e; return data }),
       ])
       setDatos(d); setTurnos(t)
     } catch (e) { setError(e.message) }
@@ -55,7 +54,12 @@ export default function Salario({ cuenta, avisar }) {
   const sp = useMemo(() => (turnos ? pagosSP(turnos, cfg, guardados.sp) : []), [turnos, cfg, guardados])
   const hayP = planilla.length > 0, haySP = sp.length > 0
   const tipoVisible = tipo === 'sp' ? (haySP ? 'sp' : 'planilla') : (hayP ? 'planilla' : 'sp')
-  const lista = tipoVisible === 'sp' ? sp : planilla
+  const todos = tipoVisible === 'sp' ? sp : planilla
+  // Años con pagos (al subir horarios anteriores aparecen más); por defecto el año en curso o el último con pagos
+  const anios = useMemo(() => [...new Set(todos.map((p) => p.fechaPago.slice(0, 4)))].sort(), [todos])
+  const [anioElegido, setAnio] = useState(null)
+  const anio = anios.includes(anioElegido) ? anioElegido : (anios.includes(hoy().slice(0, 4)) ? hoy().slice(0, 4) : anios[anios.length - 1])
+  const lista = useMemo(() => todos.filter((p) => p.fechaPago.startsWith(anio || '')), [todos, anio])
 
   if (!personaId) return <div className="mx-auto max-w-lg p-6"><p className="tarjeta text-sm text-slate-600">Tu cuenta todavía no está enlazada a una persona del horario.</p></div>
 
@@ -95,10 +99,27 @@ export default function Salario({ cuenta, avisar }) {
               { id: 'planilla', texto: 'Planilla' }, { id: 'sp', texto: 'Servicios Profesionales' },
             ]} />
           )}
-          <Resumen key={tipoVisible} pagos={lista} tipo={tipoVisible} />
+          {anios.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Año">
+              {anios.map((a) => (
+                <button key={a} onClick={() => setAnio(a)} aria-pressed={a === anio}
+                  className={`min-h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition active:scale-95 ${a === anio ? 'bg-marca text-sobre-marca shadow' : 'bg-superficie text-slate-600 ring-1 ring-slate-200'}`}>{a}</button>
+              ))}
+            </div>
+          )}
+          <Resumen key={tipoVisible + anio} pagos={lista} todos={todos} tipo={tipoVisible} anio={anio} />
           <section className="space-y-2" aria-label="Pagos">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{tipoVisible === 'sp' ? 'Pagos de Servicios Profesionales (mensuales)' : 'Pagos de planilla (quincenales)'}</h2>
-            {[...lista].reverse().map((p) => <TarjetaPago key={p.clave} p={p} tipo={tipoVisible} onClick={() => setAbierto(p.clave)} />)}
+            {[...lista].reverse().map((p, i, arr) => {
+              const mes = p.fechaPago.slice(0, 7)
+              const nuevoMes = tipoVisible === 'planilla' && arr.length > 4 && (i === 0 || arr[i - 1].fechaPago.slice(0, 7) !== mes)
+              return (
+                <Fragment key={p.clave}>
+                  {nuevoMes && <p className="px-1 pt-2 text-xs font-semibold capitalize text-slate-500">{mesLargo(`${mes}-01`)}</p>}
+                  <TarjetaPago p={p} tipo={tipoVisible} onClick={() => setAbierto(p.clave)} />
+                </Fragment>
+              )
+            })}
           </section>
           <p className="text-center text-xs text-slate-500">Cálculo estimado según tu horario y las tarifas configuradas. Revisa y corrige si tu boleta dice otra cosa.</p>
         </>
@@ -125,16 +146,16 @@ export default function Salario({ cuenta, avisar }) {
 // ---------------------------------------------------------------- siguiente pago + evolución (por tipo: planilla quincenal o SP mensual)
 const leerGrafica = () => { try { return localStorage.getItem('chambea.salario.grafica') || 'linea' } catch { return 'linea' } }
 
-function Resumen({ pagos, tipo }) {
+function Resumen({ pagos, todos, tipo, anio }) {
   const hoyIso = hoy()
   const [forma, setForma] = useState(leerGrafica)
   const [sel, setSel] = useState(null) // pago señalado en la gráfica
   useEffect(() => { try { localStorage.setItem('chambea.salario.grafica', forma) } catch { /* nada */ } }, [forma])
   const sp = tipo === 'sp'
   const color = sp ? 'var(--color-sp, #5b4bc4)' : 'var(--color-planilla, #0f6b55)'
-  const siguiente = pagos.filter((p) => p.fechaPago >= hoyIso).sort((a, b) => a.fechaPago.localeCompare(b.fechaPago))[0]
-  const anterior = [...pagos].filter((p) => p.fechaPago < hoyIso).sort((a, b) => b.fechaPago.localeCompare(a.fechaPago))[0]
-  const serie = [...pagos].sort((a, b) => a.fechaPago.localeCompare(b.fechaPago)).slice(-12)
+  const siguiente = todos.filter((p) => p.fechaPago >= hoyIso).sort((a, b) => a.fechaPago.localeCompare(b.fechaPago))[0]
+  const anterior = [...todos].filter((p) => p.fechaPago < hoyIso).sort((a, b) => b.fechaPago.localeCompare(a.fechaPago))[0]
+  const serie = [...pagos].sort((a, b) => a.fechaPago.localeCompare(b.fechaPago))
   const bruto = pagos.reduce((x, p) => x + p.total, 0)
   const desc = pagos.reduce((x, p) => x + (sp ? p.retencion : p.descuentos), 0)
   const neto = pagos.reduce((x, p) => x + p.neto, 0)
@@ -154,6 +175,18 @@ function Resumen({ pagos, tipo }) {
   const corte = iPrimerFuturo < 0 ? serie.length : Math.max(1, iPrimerFuturo)
   const area = puntos.length > 1 ? `${tramo(0, puntos.length)} L${puntos[puntos.length - 1][0].toFixed(1)},${H - ABA} L${puntos[0][0].toFixed(1)},${H - ABA} Z` : ''
   const marcado = sel != null ? serie[sel] : null
+  // Con muchos pagos (un año de planilla = 24) se ocultan cifras y se salta etiquetas para que se lea
+  const denso = serie.length > 12
+  const radio = denso ? 3.5 : 4.5
+  const toque = Math.min(14, ancho / 2)
+  const etiquetasMes = new Set()
+  if (denso) {
+    let ultimaX = -99
+    serie.forEach((p, i) => {
+      const primero = i === 0 || serie[i - 1].fechaPago.slice(0, 7) !== p.fechaPago.slice(0, 7)
+      if (primero && x(i) - ultimaX >= 24) { etiquetasMes.add(i); ultimaX = x(i) }
+    })
+  }
 
   return (
     <>
@@ -204,8 +237,8 @@ function Resumen({ pagos, tipo }) {
               {corte < puntos.length && <path d={tramo(corte - 1, puntos.length)} fill="none" stroke={color} strokeWidth="2" strokeDasharray="4 4" />}
               {serie.map((p, i) => (
                 <g key={p.clave} onClick={() => setSel(sel === i ? null : i)} className="cursor-pointer">
-                  <circle cx={x(i)} cy={y(p.neto)} r="14" fill="transparent" />
-                  <circle cx={x(i)} cy={y(p.neto)} r={sel === i ? 6 : 4.5} fill={futuro(p) ? 'var(--color-superficie, #fff)' : color} stroke={color} strokeWidth="2" className="transition-all" />
+                  <circle cx={x(i)} cy={y(p.neto)} r={toque} fill="transparent" />
+                  <circle cx={x(i)} cy={y(p.neto)} r={sel === i ? 6 : radio} fill={futuro(p) ? 'var(--color-superficie, #fff)' : color} stroke={color} strokeWidth="2" className="transition-all" />
                 </g>
               ))}
             </>
@@ -217,14 +250,16 @@ function Resumen({ pagos, tipo }) {
                 onClick={() => setSel(sel === i ? null : i)} className="cursor-pointer transition-all duration-500" />
             )
           })}
-          {serie.map((p, i) => (
+          {serie.map((p, i) => (!denso || sel === i) && (
             <text key={p.clave} x={x(i)} y={y(p.neto) - 9} textAnchor="middle" className="mono fill-slate-500" fontSize="8.5">
               {p.neto >= 1000 ? `${(p.neto / 1000).toFixed(1)}k` : Math.round(p.neto)}
             </text>
           ))}
-          {serie.map((p, i) => (
-            <text key={p.clave} x={x(i)} y={H - 6} textAnchor="middle" className={futuro(p) ? 'fill-slate-400' : 'fill-slate-600'} fontSize="8.5" fontWeight="600">{etiqueta(p)}</text>
-          ))}
+          {serie.map((p, i) => {
+            // Con muchos pagos: solo el nombre del mes, en el primer pago de cada mes y sin encimarse
+            if (denso && !etiquetasMes.has(i)) return null
+            return <text key={p.clave} x={denso ? x(i) + ancho / 2 : x(i)} y={H - 6} textAnchor="middle" className={futuro(p) ? 'fill-slate-400' : 'fill-slate-600'} fontSize="8.5" fontWeight="600">{denso ? mesCorto(p.fechaPago) : etiqueta(p)}</text>
+          })}
         </svg>
         <p className="flex items-center justify-center gap-3 text-[11px] text-slate-500">
           <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />Pagado</span>
@@ -235,7 +270,7 @@ function Resumen({ pagos, tipo }) {
           <div><dt className="text-xs text-slate-500">{sp ? 'Renta' : 'Descuentos'}</dt><dd className="mono font-semibold text-red-700">−{dinero(desc)}</dd></div>
           <div><dt className="text-xs text-slate-500">Neto</dt><dd className={`mono font-bold ${sp ? 'text-sp' : 'text-planilla'}`}>{dinero(neto)}</dd></div>
         </dl>
-        <p className="-mt-1 text-center text-[11px] text-slate-500">Totales de {sp ? 'Servicios Profesionales' : 'planilla'} desde noviembre · {pagos.length} {pagos.length === 1 ? 'pago' : 'pagos'}</p>
+        <p className="-mt-1 text-center text-[11px] text-slate-500">Totales de {sp ? 'Servicios Profesionales' : 'planilla'} en {anio} · {pagos.length} {pagos.length === 1 ? 'pago' : 'pagos'}</p>
       </section>
     </>
   )
