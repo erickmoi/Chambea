@@ -1,6 +1,6 @@
 // Cálculo de salario: reconoce los turnos del horario y calcula cada pago (planilla quincenal y SP mensual).
 // Cada quien ve lo suyo; la administración puede elegir a cualquier persona. Todo se puede corregir a mano y guardar.
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Icono from '../components/Icono'
 import { Cargando, Hoja, Interruptor, confirmar } from '../components/ui'
 import { Segmentado } from '../components/turnos'
@@ -162,10 +162,13 @@ function Resumen({ pagos, todos, tipo, anio }) {
   const diferencia = siguiente && anterior ? siguiente.neto - anterior.neto : null
   const etiqueta = (p) => (sp ? mesCorto(`${p.mes}-01`) : `${Number(p.fechaPago.slice(8))} ${mesCorto(p.fechaPago)}`)
 
-  // Gráfica en SVG: un punto (o barra) por pago; los pagos que aún no llegan van punteados
-  const W = 320, H = 150, IZQ = 6, DER = 6, ARR = 22, ABA = 22
+  // Gráfica en SVG: un espacio fijo por pago (barras de grosor constante). Si no caben, se desliza de lado;
+  // abre mostrando los más recientes y a la izquierda quedan los meses anteriores.
+  const VISIBLES = 7, BASE_W = 320, H = 158, IZQ = 6, DER = 6, ARR = 30, ABA = 22, BARRA = 28
+  const ancho = serie.length > VISIBLES ? (BASE_W - IZQ - DER) / VISIBLES : (BASE_W - IZQ - DER) / Math.max(1, serie.length)
+  const W = Math.max(BASE_W, IZQ + DER + ancho * serie.length)
+  const desliza = W > BASE_W + 1
   const max = Math.max(1, ...serie.map((p) => p.neto)) * 1.12
-  const ancho = (W - IZQ - DER) / Math.max(1, serie.length)
   const x = (i) => IZQ + ancho * i + ancho / 2
   const y = (v) => ARR + (H - ARR - ABA) * (1 - v / max)
   const puntos = serie.map((p, i) => [x(i), y(p.neto)])
@@ -175,18 +178,21 @@ function Resumen({ pagos, todos, tipo, anio }) {
   const corte = iPrimerFuturo < 0 ? serie.length : Math.max(1, iPrimerFuturo)
   const area = puntos.length > 1 ? `${tramo(0, puntos.length)} L${puntos[puntos.length - 1][0].toFixed(1)},${H - ABA} L${puntos[0][0].toFixed(1)},${H - ABA} Z` : ''
   const marcado = sel != null ? serie[sel] : null
-  // Con muchos pagos (un año de planilla = 24) se ocultan cifras y se salta etiquetas para que se lea
-  const denso = serie.length > 12
-  const radio = denso ? 3.5 : 4.5
-  const toque = Math.min(14, ancho / 2)
-  const etiquetasMes = new Set()
-  if (denso) {
-    let ultimaX = -99
-    serie.forEach((p, i) => {
-      const primero = i === 0 || serie[i - 1].fechaPago.slice(0, 7) !== p.fechaPago.slice(0, 7)
-      if (primero && x(i) - ultimaX >= 24) { etiquetasMes.add(i); ultimaX = x(i) }
-    })
-  }
+  const bw = Math.min(BARRA, ancho * 0.66)
+  const corto = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`)
+  const elegir = (i) => setSel(sel === i ? null : i)
+
+  // Al abrir (o cambiar de año/tipo de gráfica) se muestra el final: lo más reciente
+  const caja = useRef(null)
+  useEffect(() => {
+    const el = caja.current
+    if (!el) return
+    const n = iPrimerFuturo < 0 ? serie.length - 1 : iPrimerFuturo + 1
+    el.scrollLeft = el.scrollWidth // los más recientes
+    if (n < serie.length - 1) el.scrollLeft = Math.max(0, (x(n) / W) * el.scrollWidth - el.clientWidth + 40)
+  }, [forma, serie.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [alInicio, setAlInicio] = useState(false)
+  const alDesplazar = (e) => setAlInicio(e.currentTarget.scrollLeft < 8)
 
   return (
     <>
@@ -223,44 +229,75 @@ function Resumen({ pagos, todos, tipo, anio }) {
         <p className="mono h-5 text-center text-sm text-slate-700" aria-live="polite">
           {marcado ? <>{fechaCorta(marcado.fechaPago)} · <b>{dinero(marcado.neto)}</b>{futuro(marcado) ? ' · estimado' : ''}</> : <span className="text-xs text-slate-500">Toca un {forma === 'linea' ? 'punto' : 'barra'} para ver el detalle</span>}
         </p>
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Neto por pago: ${serie.map((p) => `${etiqueta(p)} ${dinero(p.neto)}`).join(', ')}`}>
-          <defs>
-            <linearGradient id={`relleno-${tipo}`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity="0.25" /><stop offset="100%" stopColor={color} stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          {[0.25, 0.5, 0.75, 1].map((f) => <line key={f} x1={IZQ} x2={W - DER} y1={y(max * f / 1.12)} y2={y(max * f / 1.12)} stroke="currentColor" className="text-slate-200" strokeDasharray="2 3" />)}
-          {forma === 'linea' ? (
-            <>
-              {area && <path d={area} fill={`url(#relleno-${tipo})`} className="transition-all duration-700" />}
-              <path d={tramo(0, corte)} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-              {corte < puntos.length && <path d={tramo(corte - 1, puntos.length)} fill="none" stroke={color} strokeWidth="2" strokeDasharray="4 4" />}
-              {serie.map((p, i) => (
-                <g key={p.clave} onClick={() => setSel(sel === i ? null : i)} className="cursor-pointer">
-                  <circle cx={x(i)} cy={y(p.neto)} r={toque} fill="transparent" />
-                  <circle cx={x(i)} cy={y(p.neto)} r={sel === i ? 6 : radio} fill={futuro(p) ? 'var(--color-superficie, #fff)' : color} stroke={color} strokeWidth="2" className="transition-all" />
+        <div className="relative">
+          <div ref={caja} onScroll={alDesplazar} data-sin-deslizar className={`${desliza ? 'overflow-x-auto overscroll-x-contain' : ''} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`} style={{ scrollBehavior: 'smooth' }}>
+            <svg viewBox={`0 0 ${W} ${H}`} style={{ width: `${(W / BASE_W) * 100}%` }} className="block min-w-full" role="img"
+              aria-label={`Neto por pago: ${serie.map((p) => `${etiqueta(p)} ${dinero(p.neto)}`).join(', ')}`}>
+              <defs>
+                <linearGradient id={`relleno-${tipo}`} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stopColor={color} stopOpacity="0.25" /><stop offset="100%" stopColor={color} stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {[0.25, 0.5, 0.75, 1].map((f) => <line key={f} x1={IZQ} x2={W - DER} y1={y(max * f / 1.12)} y2={y(max * f / 1.12)} stroke="currentColor" className="text-slate-200" strokeDasharray="2 3" />)}
+
+              {/* Columna resaltada detrás del pago elegido */}
+              {marcado && <rect x={x(sel) - ancho / 2 + 2} y={ARR - 26} width={ancho - 4} height={H - ARR + 24} rx="10" fill={color} opacity="0.09" className="animar-entrada" />}
+
+              {forma === 'linea' ? (
+                <>
+                  {area && <path d={area} fill={`url(#relleno-${tipo})`} />}
+                  <path d={tramo(0, corte)} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+                  {corte < puntos.length && <path d={tramo(corte - 1, puntos.length)} fill="none" stroke={color} strokeWidth="2" strokeDasharray="4 4" />}
+                  {marcado && <line x1={x(sel)} x2={x(sel)} y1={y(marcado.neto) + 8} y2={H - ABA} stroke={color} strokeWidth="1.5" strokeDasharray="3 3" />}
+                  {serie.map((p, i) => (
+                    <g key={p.clave} onClick={() => elegir(i)} className="cursor-pointer">
+                      <rect x={x(i) - ancho / 2} y={0} width={ancho} height={H} fill="transparent" />
+                      {sel === i && <circle cx={x(i)} cy={y(p.neto)} r="10" fill={color} opacity="0.2" />}
+                      <circle cx={x(i)} cy={y(p.neto)} r={sel === i ? 6 : 4.5} fill={futuro(p) && sel !== i ? 'var(--color-superficie, #fff)' : color}
+                        stroke={sel === i ? 'var(--color-superficie, #fff)' : color} strokeWidth="2" className="transition-all duration-200" />
+                    </g>
+                  ))}
+                </>
+              ) : serie.map((p, i) => {
+                const elegida = sel === i
+                const apagada = sel != null && !elegida
+                return (
+                  <g key={p.clave} onClick={() => elegir(i)} className="cursor-pointer">
+                    <rect x={x(i) - ancho / 2} y={0} width={ancho} height={H} fill="transparent" />
+                    <rect x={x(i) - bw / 2} y={y(p.neto)} width={bw} height={Math.max(2, H - ABA - y(p.neto))} rx="5"
+                      fill={color} opacity={elegida ? 1 : apagada ? (futuro(p) ? 0.2 : 0.35) : futuro(p) ? 0.4 : 0.85}
+                      stroke={elegida ? 'currentColor' : futuro(p) ? color : 'none'} strokeOpacity={elegida ? 0.35 : 1}
+                      strokeWidth={elegida ? 2 : 1} strokeDasharray={futuro(p) && !elegida ? '3 3' : undefined}
+                      className="text-slate-900 transition-all duration-200" />
+                    {elegida && <rect x={x(i) - bw / 2 + 5} y={H - ABA - 4} width={bw - 10} height="3" rx="1.5" fill="var(--color-superficie, #fff)" opacity="0.8" />}
+                  </g>
+                )
+              })}
+
+              {/* Cifras: la del elegido va en una etiqueta destacada */}
+              {serie.map((p, i) => (sel === i ? (
+                <g key={p.clave} className="animar-entrada" pointerEvents="none">
+                  <rect x={x(i) - 22} y={y(p.neto) - 25} width="44" height="17" rx="8.5" fill={color} />
+                  <path d={`M${x(i) - 4},${y(p.neto) - 8.5} L${x(i)},${y(p.neto) - 4} L${x(i) + 4},${y(p.neto) - 8.5} Z`} fill={color} />
+                  <text x={x(i)} y={y(p.neto) - 13} textAnchor="middle" className="mono" fill="#fff" fontSize="9.5" fontWeight="700">{corto(p.neto)}</text>
                 </g>
+              ) : (
+                <text key={p.clave} x={x(i)} y={y(p.neto) - 9} textAnchor="middle" className="mono fill-slate-500" fontSize="8.5" opacity={sel != null ? 0.5 : 1} pointerEvents="none">{corto(p.neto)}</text>
+              )))}
+              {serie.map((p, i) => (
+                <text key={p.clave} x={x(i)} y={H - 6} textAnchor="middle" pointerEvents="none"
+                  fill={sel === i ? color : undefined} className={sel === i ? '' : futuro(p) ? 'fill-slate-400' : 'fill-slate-600'}
+                  fontSize={sel === i ? 9.5 : 8.5} fontWeight={sel === i ? 800 : 600}>{etiqueta(p)}</text>
               ))}
-            </>
-          ) : serie.map((p, i) => {
-            const bw = Math.min(28, ancho * 0.62)
-            return (
-              <rect key={p.clave} x={x(i) - bw / 2} y={y(p.neto)} width={bw} height={Math.max(2, H - ABA - y(p.neto))} rx="4"
-                fill={color} opacity={futuro(p) ? 0.4 : sel === i ? 1 : 0.85} stroke={futuro(p) ? color : 'none'} strokeDasharray={futuro(p) ? '3 3' : undefined}
-                onClick={() => setSel(sel === i ? null : i)} className="cursor-pointer transition-all duration-500" />
-            )
-          })}
-          {serie.map((p, i) => (!denso || sel === i) && (
-            <text key={p.clave} x={x(i)} y={y(p.neto) - 9} textAnchor="middle" className="mono fill-slate-500" fontSize="8.5">
-              {p.neto >= 1000 ? `${(p.neto / 1000).toFixed(1)}k` : Math.round(p.neto)}
-            </text>
-          ))}
-          {serie.map((p, i) => {
-            // Con muchos pagos: solo el nombre del mes, en el primer pago de cada mes y sin encimarse
-            if (denso && !etiquetasMes.has(i)) return null
-            return <text key={p.clave} x={denso ? x(i) + ancho / 2 : x(i)} y={H - 6} textAnchor="middle" className={futuro(p) ? 'fill-slate-400' : 'fill-slate-600'} fontSize="8.5" fontWeight="600">{denso ? mesCorto(p.fechaPago) : etiqueta(p)}</text>
-          })}
-        </svg>
+            </svg>
+          </div>
+          {desliza && !alInicio && (
+            <span className="pointer-events-none absolute inset-y-0 left-0 flex w-8 items-center bg-gradient-to-r from-[var(--color-superficie)] to-transparent text-slate-400" aria-hidden="true">
+              <Icono n="anterior" size={16} />
+            </span>
+          )}
+        </div>
+        {desliza && <p className="-mt-1 text-center text-[11px] text-slate-500">Desliza la gráfica a la derecha para ver pagos anteriores</p>}
         <p className="flex items-center justify-center gap-3 text-[11px] text-slate-500">
           <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />Pagado</span>
           <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full border-2 bg-superficie" style={{ borderColor: color }} />Estimado (aún no llega)</span>
