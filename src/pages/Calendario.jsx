@@ -34,6 +34,7 @@ export default function Calendario({ cuenta, permutas = true, avisar, onAbrirSol
   // Administración: ver el horario de otra persona (null = el mío)
   const [otra, setOtra] = useState(null)
   const [elegirPersona, setElegirPersona] = useState(false)
+  const [anual, setAnual] = useState(false) // calendario del año para saltar de mes
   const admin = esAdmin(cuenta)
   const personaId = otra?.id ?? cuenta.persona_id
   const [sel, setSel] = useState(null) // turno seleccionado
@@ -119,14 +120,18 @@ export default function Calendario({ cuenta, permutas = true, avisar, onAbrirSol
     <div ref={refDeslizar} className="mx-auto max-w-4xl space-y-3 p-4">
       {/* Barra compacta: título, navegación y filtros en dos líneas */}
       <div className="flex items-center gap-1">
-        <h1 className="mr-auto whitespace-nowrap text-lg font-bold tracking-tight text-slate-900">{otra ? 'Horario' : 'Mi horario'}</h1>
+        <h1 className="mr-auto hidden whitespace-nowrap text-lg font-bold tracking-tight text-slate-900 sm:block">{otra ? 'Horario' : 'Mi horario'}</h1>
+        <span className="sr-only sm:hidden">{otra ? 'Horario' : 'Mi horario'}</span>
         {admin && (
           <button className="boton-icono h-9 min-h-9 w-9 min-w-9 text-slate-700" onClick={() => setElegirPersona(true)} aria-label="Ver el horario de otra persona" title="Ver el horario de otra persona">
             <Icono n="usuarios" size={18} />
           </button>
         )}
         <button className="boton-icono h-9 min-h-9 w-9 min-w-9 text-slate-700" onClick={() => mover(-1)} aria-label={vista === 'mes' ? 'Mes anterior' : 'Semana anterior'}><Icono n="anterior" size={18} /></button>
-        <h2 className="min-w-0 truncate text-center text-sm font-semibold capitalize text-slate-900" aria-live="polite">{titulo}</h2>
+        <button onClick={() => setAnual(true)} aria-live="polite" aria-label={`${titulo}: elegir otro mes`}
+          className="mx-auto flex min-h-9 shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-xl px-1.5 sm:mx-0 text-center text-sm font-semibold capitalize text-slate-900 ring-1 ring-slate-200 transition hover:bg-slate-100 active:scale-95">
+          <span>{titulo}</span><Icono n="abajo" size={12} className="shrink-0 text-slate-400" />
+        </button>
         <button className="boton-icono h-9 min-h-9 w-9 min-w-9 text-slate-700" onClick={() => mover(1)} aria-label={vista === 'mes' ? 'Mes siguiente' : 'Semana siguiente'}><Icono n="siguiente" size={18} /></button>
         <button className="rounded-lg px-2 py-1.5 text-xs font-bold text-marca-texto ring-1 ring-slate-200" onClick={() => { setCursor(hoy()); setDiaMes(hoy()) }}>Hoy</button>
         <button className="boton-icono h-9 min-h-9 w-9 min-w-9 text-slate-700" onClick={() => setExportar(true)} aria-label="Exportar"><Icono n="descargar" size={18} /></button>
@@ -215,6 +220,13 @@ export default function Calendario({ cuenta, permutas = true, avisar, onAbrirSol
       {deTurno && <DeTurno fecha={deTurno} miPersona={cuenta.persona_id} onCerrar={() => setDeTurno(null)} />}
       {sel && accion === 'buscar' && <BuscarCambio t={sel} avisar={avisar} onCerrar={cerrarTodo} onListo={() => { cerrarTodo(); cargar() }} />}
       {sel && accion === 'publicar' && <PublicarTurno t={sel} avisar={avisar} onCerrar={cerrarTodo} onListo={cargar} />}
+      {anual && (
+        <CalendarioAnual personaId={personaId} actual={cursor} onCerrar={() => setAnual(false)}
+          onElegir={(mes) => {
+            const dia = mes === hoy().slice(0, 7) ? hoy() : `${mes}-01`
+            setDir(dia > cursor ? 1 : -1); setCursor(dia); setDiaMes(dia); setAnual(false)
+          }} />
+      )}
       {sel && accion === 'corregir' && <CorregirTurno t={sel} puedeQuitar={!!sel.manual || ['admin', 'superadmin'].includes(cuenta.rol)} avisar={avisar} onCerrar={cerrarTodo} onListo={() => { cerrarTodo(); cargar() }} />}
 
       {exportar && (
@@ -414,6 +426,62 @@ export function ElegirPersona({ actual, onCerrar, onElegir }) {
           {visibles.length === 0 && <li className="py-6 text-center text-sm text-slate-500">Nadie con ese nombre.</li>}
         </ul>
       )}
+    </Hoja>
+  )
+}
+
+// ---------------------------------------------------------------- calendario del año: elegir mes
+const NOMBRES_MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+function CalendarioAnual({ personaId, actual, onElegir, onCerrar }) {
+  const [anio, setAnio] = useState(Number(actual.slice(0, 4)))
+  const [conteo, setConteo] = useState(null)
+  useEffect(() => {
+    let vivo = true
+    setConteo(null)
+    supabase.from('turnos').select('fecha, seccion, anulado').eq('persona_id', personaId)
+      .gte('fecha', `${anio}-01-01`).lte('fecha', `${anio}-12-31`).limit(2000)
+      .then(({ data }) => {
+        if (!vivo) return
+        const c = {}
+        for (const t of data || []) {
+          if (t.anulado) continue
+          const m = (c[t.fecha.slice(5, 7)] ||= { planilla: 0, sp: 0 })
+          m[t.seccion]++
+        }
+        setConteo(c)
+      })
+    return () => { vivo = false }
+  }, [personaId, anio])
+  const mesHoy = hoy().slice(0, 7)
+  return (
+    <Hoja titulo="Elegir mes" icono="mes" onCerrar={onCerrar}>
+      <div className="mb-3 flex items-center justify-between">
+        <button className="boton-icono h-10 w-10 text-slate-700" onClick={() => setAnio((a) => a - 1)} aria-label="Año anterior"><Icono n="anterior" size={18} /></button>
+        <p className="mono text-lg font-bold text-slate-900" aria-live="polite">{anio}</p>
+        <button className="boton-icono h-10 w-10 text-slate-700" onClick={() => setAnio((a) => a + 1)} aria-label="Año siguiente"><Icono n="siguiente" size={18} /></button>
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {NOMBRES_MES.map((n, i) => {
+          const mm = String(i + 1).padStart(2, '0')
+          const clave = `${anio}-${mm}`
+          const elegido = clave === actual.slice(0, 7)
+          const c = conteo?.[mm]
+          return (
+            <button key={mm} onClick={() => onElegir(clave)} aria-pressed={elegido}
+              className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl p-2 transition active:scale-95 ${elegido ? 'bg-marca text-sobre-marca shadow' : clave === mesHoy ? 'bg-marca-claro ring-2 ring-marca' : 'bg-superficie ring-1 ring-slate-200 hover:bg-slate-50'}`}>
+              <span className="text-base font-bold capitalize">{n}</span>
+              {conteo == null ? <span className="h-4 w-10 animate-pulse rounded bg-slate-200/70" />
+                : c ? (
+                  <span className={`flex gap-1.5 text-[11px] font-semibold ${elegido ? 'opacity-90' : ''}`}>
+                    {c.planilla > 0 && <span className={elegido ? '' : 'text-planilla'}>P {c.planilla}</span>}
+                    {c.sp > 0 && <span className={elegido ? '' : 'text-sp'}>SP {c.sp}</span>}
+                  </span>
+                ) : <span className={`text-[11px] ${elegido ? 'opacity-80' : 'text-slate-400'}`}>Sin turnos</span>}
+            </button>
+          )
+        })}
+      </div>
+      <button className="btn-secundario mt-3 w-full" onClick={() => onElegir(mesHoy)}>Ir al mes actual</button>
     </Hoja>
   )
 }

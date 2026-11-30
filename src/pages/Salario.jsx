@@ -107,7 +107,7 @@ export default function Salario({ cuenta, avisar }) {
               ))}
             </div>
           )}
-          <Resumen key={tipoVisible + anio} pagos={lista} todos={todos} tipo={tipoVisible} anio={anio} />
+          <Resumen key={tipoVisible + anio} pagos={lista} todos={todos} tipo={tipoVisible} anio={anio} onVer={setAbierto} />
           <section className="space-y-2" aria-label="Pagos">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{tipoVisible === 'sp' ? 'Pagos de Servicios Profesionales (mensuales)' : 'Pagos de planilla (quincenales)'}</h2>
             {[...lista].reverse().map((p, i, arr) => {
@@ -144,13 +144,13 @@ export default function Salario({ cuenta, avisar }) {
 }
 
 // ---------------------------------------------------------------- siguiente pago + evolución (por tipo: planilla quincenal o SP mensual)
-const leerGrafica = () => { try { return localStorage.getItem('chambea.salario.grafica') || 'linea' } catch { return 'linea' } }
+const leerGrafica = () => { try { return localStorage.getItem('chambea.salario.grafica2') || 'barras' } catch { return 'barras' } }
 
-function Resumen({ pagos, todos, tipo, anio }) {
+function Resumen({ pagos, todos, tipo, anio, onVer }) {
   const hoyIso = hoy()
   const [forma, setForma] = useState(leerGrafica)
   const [sel, setSel] = useState(null) // pago señalado en la gráfica
-  useEffect(() => { try { localStorage.setItem('chambea.salario.grafica', forma) } catch { /* nada */ } }, [forma])
+  useEffect(() => { try { localStorage.setItem('chambea.salario.grafica2', forma) } catch { /* nada */ } }, [forma])
   const sp = tipo === 'sp'
   const color = sp ? 'var(--color-sp, #5b4bc4)' : 'var(--color-planilla, #0f6b55)'
   const siguiente = todos.filter((p) => p.fechaPago >= hoyIso).sort((a, b) => a.fechaPago.localeCompare(b.fechaPago))[0]
@@ -164,10 +164,20 @@ function Resumen({ pagos, todos, tipo, anio }) {
 
   // Gráfica en SVG: un espacio fijo por pago (barras de grosor constante). Si no caben, se desliza de lado;
   // abre mostrando los más recientes y a la izquierda quedan los meses anteriores.
-  const VISIBLES = 7, BASE_W = 320, H = 158, IZQ = 6, DER = 6, ARR = 30, ABA = 22, BARRA = 28
-  const ancho = serie.length > VISIBLES ? (BASE_W - IZQ - DER) / VISIBLES : (BASE_W - IZQ - DER) / Math.max(1, serie.length)
-  const W = Math.max(BASE_W, IZQ + DER + ancho * serie.length)
-  const desliza = W > BASE_W + 1
+  // Medidas en píxeles reales: en computadora caben más pagos con el mismo tamaño (no se agrandan)
+  const caja = useRef(null)
+  const [anchoCaja, setAnchoCaja] = useState(320)
+  useEffect(() => {
+    const el = caja.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([e]) => setAnchoCaja(Math.max(240, Math.round(e.contentRect.width))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const ESPACIO = 46, H = 172, IZQ = 6, DER = 6, ARR = 36, ABA = 22, BARRA = 28
+  const ancho = Math.max(ESPACIO, Math.min(110, (anchoCaja - IZQ - DER) / Math.max(1, serie.length)))
+  const W = Math.max(anchoCaja, IZQ + DER + ancho * serie.length)
+  const desliza = W > anchoCaja + 1
   const max = Math.max(1, ...serie.map((p) => p.neto)) * 1.12
   const x = (i) => IZQ + ancho * i + ancho / 2
   const y = (v) => ARR + (H - ARR - ABA) * (1 - v / max)
@@ -183,23 +193,24 @@ function Resumen({ pagos, todos, tipo, anio }) {
   const elegir = (i) => setSel(sel === i ? null : i)
 
   // Al abrir (o cambiar de año/tipo de gráfica) se muestra el final: lo más reciente
-  const caja = useRef(null)
   useEffect(() => {
     const el = caja.current
     if (!el) return
     const n = iPrimerFuturo < 0 ? serie.length - 1 : iPrimerFuturo + 1
     el.scrollLeft = el.scrollWidth // los más recientes
     if (n < serie.length - 1) el.scrollLeft = Math.max(0, (x(n) / W) * el.scrollWidth - el.clientWidth + 40)
-  }, [forma, serie.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [forma, serie.length, anchoCaja]) // eslint-disable-line react-hooks/exhaustive-deps
   const [alInicio, setAlInicio] = useState(false)
   const alDesplazar = (e) => setAlInicio(e.currentTarget.scrollLeft < 8)
 
   return (
     <>
       {siguiente && (
-        <section className="rounded-2xl p-4 text-white shadow-sm" aria-label="Siguiente pago"
+        <div role="button" tabIndex={0} onClick={() => onVer(siguiente.clave)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVer(siguiente.clave) } }} aria-label={`Siguiente pago: ver el detalle del ${fechaCorta(siguiente.fechaPago)}`}
+          className="relative block w-full cursor-pointer rounded-2xl p-4 text-left text-white shadow-sm transition hover:shadow-md active:scale-[0.99]"
           style={{ background: sp ? 'linear-gradient(135deg, #5b4bc4, #3f3291)' : 'linear-gradient(135deg, #0f6e56, #0a4d3c)' }}>
-          <p className="text-xs font-semibold uppercase tracking-wide opacity-85">Siguiente pago · {sp ? 'Servicios Profesionales' : 'Planilla'}</p>
+          <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-white/20 px-2 py-1 text-[11px] font-semibold"><Icono n="ver" size={14} />Ver detalle</span>
+          <p className="pr-24 text-xs font-semibold uppercase tracking-wide opacity-85">Siguiente pago · {sp ? 'Servicios Profesionales' : 'Planilla'}</p>
           <div className="mt-1 flex items-end justify-between gap-3">
             <p className="mono text-3xl font-bold leading-none">{dinero(siguiente.neto)}</p>
             {diferencia != null && Math.abs(diferencia) >= 0.01 && (
@@ -214,7 +225,7 @@ function Resumen({ pagos, todos, tipo, anio }) {
             <div><dt className="opacity-80">{sp ? 'Renta' : 'Descuentos'}</dt><dd className="mono font-semibold">−{dinero(sp ? siguiente.retencion : siguiente.descuentos)}</dd></div>
             <div><dt className="opacity-80">{sp ? 'Turnos' : 'Extras'}</dt><dd className="mono font-semibold">{sp ? siguiente.turnos.length : dinero(siguiente.extras)}</dd></div>
           </dl>
-        </section>
+        </div>
       )}
 
       <section className="tarjeta space-y-3" aria-labelledby="t-evolucion">
@@ -226,12 +237,19 @@ function Resumen({ pagos, todos, tipo, anio }) {
             { id: 'linea', texto: 'Línea' }, { id: 'barras', texto: 'Barras' },
           ]} />
         </div>
-        <p className="mono h-5 text-center text-sm text-slate-700" aria-live="polite">
-          {marcado ? <>{fechaCorta(marcado.fechaPago)} · <b>{dinero(marcado.neto)}</b>{futuro(marcado) ? ' · estimado' : ''}</> : <span className="text-xs text-slate-500">Toca un {forma === 'linea' ? 'punto' : 'barra'} para ver el detalle</span>}
+        <p className="mono flex min-h-7 items-center justify-center text-center text-sm text-slate-700" aria-live="polite">
+          {marcado ? (
+            <span className="inline-flex items-center gap-2">
+              <span>{fechaCorta(marcado.fechaPago)} · <b>{dinero(marcado.neto)}</b>{futuro(marcado) ? ' · estimado' : ''}</span>
+              <button onClick={() => onVer(marcado.clave)} className="inline-flex min-h-7 items-center gap-1 rounded-full bg-slate-100 px-2.5 font-sans text-xs font-semibold text-slate-700 transition active:scale-95">
+                <Icono n="ver" size={14} />Ver detalle
+              </button>
+            </span>
+          ) : <span className="text-xs text-slate-500">Toca {forma === 'linea' ? 'un punto' : 'una barra'} para ver el pago</span>}
         </p>
         <div className="relative">
           <div ref={caja} onScroll={alDesplazar} data-sin-deslizar className={`${desliza ? 'overflow-x-auto overscroll-x-contain' : ''} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`} style={{ scrollBehavior: 'smooth' }}>
-            <svg viewBox={`0 0 ${W} ${H}`} style={{ width: `${(W / BASE_W) * 100}%` }} className="block min-w-full" role="img"
+            <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img"
               aria-label={`Neto por pago: ${serie.map((p) => `${etiqueta(p)} ${dinero(p.neto)}`).join(', ')}`}>
               <defs>
                 <linearGradient id={`relleno-${tipo}`} x1="0" x2="0" y1="0" y2="1">
@@ -276,10 +294,15 @@ function Resumen({ pagos, todos, tipo, anio }) {
 
               {/* Cifras: la del elegido va en una etiqueta destacada */}
               {serie.map((p, i) => (sel === i ? (
-                <g key={p.clave} className="animar-entrada" pointerEvents="none">
-                  <rect x={x(i) - 22} y={y(p.neto) - 25} width="44" height="17" rx="8.5" fill={color} />
+                <g key={p.clave} className="animar-entrada cursor-pointer" role="button" tabIndex={0} aria-label={`Ver el detalle del pago del ${fechaCorta(p.fechaPago)}`}
+                  onClick={(e) => { e.stopPropagation(); onVer(p.clave) }} onKeyDown={(e) => { if (e.key === 'Enter') onVer(p.clave) }}>
+                  <rect x={x(i) - 29} y={y(p.neto) - 29} width="58" height="21" rx="10.5" fill={color} />
                   <path d={`M${x(i) - 4},${y(p.neto) - 8.5} L${x(i)},${y(p.neto) - 4} L${x(i) + 4},${y(p.neto) - 8.5} Z`} fill={color} />
-                  <text x={x(i)} y={y(p.neto) - 13} textAnchor="middle" className="mono" fill="#fff" fontSize="9.5" fontWeight="700">{corto(p.neto)}</text>
+                  {/* ojo: abre el detalle */}
+                  <g transform={`translate(${x(i) - 17},${y(p.neto) - 18.5})`} fill="none" stroke="#fff" strokeWidth="1.4">
+                    <path d="M-6,0 Q0,-5.2 6,0 Q0,5.2 -6,0 Z" /><circle r="1.9" fill="#fff" stroke="none" />
+                  </g>
+                  <text x={x(i) + 7} y={y(p.neto) - 15} textAnchor="middle" className="mono" fill="#fff" fontSize="10" fontWeight="700">{corto(p.neto)}</text>
                 </g>
               ) : (
                 <text key={p.clave} x={x(i)} y={y(p.neto) - 9} textAnchor="middle" className="mono fill-slate-500" fontSize="8.5" opacity={sel != null ? 0.5 : 1} pointerEvents="none">{corto(p.neto)}</text>
@@ -396,19 +419,6 @@ function DetallePlanilla({ clave, turnos, cfg, guardados, personaId, onCerrar, o
           </label>
         )}
 
-        <div>
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="font-bold text-slate-900">Turnos del {rango(p.quincena)}</h3>
-          </div>
-          {p.detalle.length === 0 && <p className="text-sm text-slate-500">Sin turnos de planilla en esa quincena.</p>}
-          <ul className="space-y-2">
-            {p.detalle.map((d) => <TurnoCalculado key={d.turno.id} d={d} manual={manual} onCambio={ajTurno} />)}
-          </ul>
-        </div>
-
-        <Interruptor activo={manual} etiqueta="Escribir las horas a mano" ayuda="Si tu boleta trae otras horas, escríbelas directamente por categoría."
-          onCambio={(v) => setB((x) => ({ ...x, manual: v ? { ...p.horas } : null }))} />
-
         <div className="rounded-2xl bg-slate-50 p-3">
           <h3 className="mb-1 font-bold text-slate-900">Desglose</h3>
           <Fila texto="Sueldo base" valor={dinero(p.base)} />
@@ -434,6 +444,19 @@ function DetallePlanilla({ clave, turnos, cfg, guardados, personaId, onCerrar, o
           <Fila texto="Renta" valor={`−${dinero(p.isr)}`} rojo />
           <div className="my-1 border-t border-slate-200" />
           <Fila texto="Neto a recibir" valor={dinero(p.neto)} fuerte />
+        </div>
+
+        <Interruptor activo={manual} etiqueta="Escribir las horas a mano" ayuda="Si tu boleta trae otras horas, escríbelas directamente por categoría."
+          onCambio={(v) => setB((x) => ({ ...x, manual: v ? { ...p.horas } : null }))} />
+
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="font-bold text-slate-900">Turnos del {rango(p.quincena)}</h3>
+          </div>
+          {p.detalle.length === 0 && <p className="text-sm text-slate-500">Sin turnos de planilla en esa quincena.</p>}
+          <ul className="space-y-2">
+            {p.detalle.map((d) => <TurnoCalculado key={d.turno.id} d={d} manual={manual} onCambio={ajTurno} />)}
+          </ul>
         </div>
 
         <div className="flex gap-2">

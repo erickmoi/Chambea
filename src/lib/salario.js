@@ -80,7 +80,11 @@ export function quincenaDe(iso) {
     : { desde: `${iso.slice(0, 7)}-16`, hasta: finDeMes(iso) }
 }
 export const siguienteQuincena = (q) => quincenaDe(masDias(q.hasta, 1))
-export const fechaPagoPlanilla = (q) => ajustarFinde(masDias(q.hasta, 15))
+// Extras del 1–15 → último pago del mismo mes (el 30, o el último día en febrero);
+// extras del 16–fin → ≈ 15 del mes siguiente. Sábado o domingo pasa al viernes.
+export const fechaPagoPlanilla = (q) => ajustarFinde(q.desde.endsWith('-01')
+  ? `${q.desde.slice(0, 8)}${String(Math.min(30, Number(finDeMes(q.desde).slice(8)))).padStart(2, '0')}`
+  : masDias(q.hasta, 15))
 // Primer pago del mes (≈ día 15) si cae el 20 o antes; si no, segundo (≈ día 30)
 export const esPrimerPago = (fechaPago) => Number(fechaPago.slice(8, 10)) <= 20
 

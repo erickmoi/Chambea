@@ -66,7 +66,8 @@ export function leerObservacion(...celdas) {
   return null
 }
 // Turno RECIBIDO por permuta: la hoja lo escribe 'P - 06:00am-06:00pm' (fondo gris). Sí se trabaja.
-const RE_RECIBIDO = /^\s*P\s*[-–]/i
+// "P - 07:00am-…" (hoja actual) o "PERMUTA 07:00am-…" (hojas de enero a julio): turno recibido que sí se trabaja
+const RE_RECIBIDO = /^\s*(P\s*[-–]|PERMUTA\s*\d)/i
 const conObs = (t, a, b, celda = null) =>
   ({ ...t, observacion: RE_RECIBIDO.test(texto(celda)) ? 'Permuta recibida' : leerObservacion(a, b) })
 
