@@ -262,6 +262,14 @@ function Actividad({ a }) {
 }
 
 // ---------------------------------------------------------------- quiénes no tienen avisos activados
+// Lo que reporta el teléfono de cada quien al abrir la app
+const ESTADO_AVISOS = {
+  inactivo: { texto: 'Nunca los activó', clase: 'text-amber-700' },
+  bloqueado: { texto: 'Bloqueados en el teléfono', clase: 'text-red-700' },
+  instalar: { texto: 'iPhone sin instalar la app', clase: 'text-amber-700' },
+  'no-soportado': { texto: 'Su navegador no los admite', clase: 'text-slate-600' },
+  activo: { texto: 'Activos en otro teléfono', clase: 'text-slate-600' },
+}
 function SinAvisos({ usuarios, enlace }) {
   if (!usuarios.length) return null
   return (
@@ -276,7 +284,10 @@ function SinAvisos({ usuarios, enlace }) {
           <li key={u.id} className="flex items-center gap-2 px-4 py-2">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-slate-800">{nombreBonito(u.nombre)}</span>
-              <span className="block text-xs text-slate-500">{u.ultima_vez ? `Entró ${haceCuanto(u.ultima_vez)}` : `@${u.usuario}`}</span>
+              <span className="block text-xs text-slate-500">
+                {u.avisos_estado && ESTADO_AVISOS[u.avisos_estado] && <b className={ESTADO_AVISOS[u.avisos_estado].clase}>{ESTADO_AVISOS[u.avisos_estado].texto} · </b>}
+                {u.ultima_vez ? `Entró ${haceCuanto(u.ultima_vez)}` : `@${u.usuario}`}
+              </span>
             </span>
             <a href={u.telefono ? enlaceWaA(u.telefono, msgActivarAvisos(u.nombre, enlace)) : enlaceWhatsApp(msgActivarAvisos(u.nombre, enlace))}
               target="_blank" rel="noreferrer"

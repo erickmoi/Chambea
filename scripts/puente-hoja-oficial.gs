@@ -1,25 +1,30 @@
 /**
  * Puente Chambea ← hoja oficial de horarios (Google Apps Script)
- * Lee la hoja oficial con tu permiso de lectura y cada hora se la manda a Chambea.
- * Chambea compara y solo actualiza lo que cambió (almuerzos, cenas, descansos y turnos).
+ * Lee la hoja oficial con tu permiso de lectura y cada 10 minutos revisa si cambió.
+ * Solo si cambió algo se la manda a Chambea, que actualiza lo nuevo (almuerzos, cenas, descansos y turnos)
+ * y avisa a cada persona afectada.
  *
- * Uso: pega este código en script.google.com (con tu cuenta de DoctorSV),
+ * Uso: pega este código en script.google.com (con tu cuenta de DoctorSV), deja tu CLAVE,
  * elige la función "instalar" y toca Ejecutar. Acepta los permisos. Listo.
  */
 const HOJA_ID = '1vDbLA6wO57ovyinu1SaVecV7uf7PEbwSUZpfd-Uhdss';
 const CHAMBEA_URL = 'https://tocahnikeidppzkyotic.supabase.co/functions/v1/sincronizar';
 const CLAVE = 'PEGAR_AQUI_LA_CLAVE'; // te la paso por el chat; no la compartas
 
-// Una sola vez: crea la sincronización automática cada hora y hace la primera
+const CADA_MINUTOS = 10; // 1, 5, 10, 15 o 30
+const ENVIO_FORZADO_HORAS = 1; // aunque no cambie nada, se manda una vez por hora (Chambea sabe que el puente sigue vivo)
+
+// Una sola vez: crea la revisión automática y hace la primera
 function instalar() {
   ScriptApp.getProjectTriggers()
     .filter((t) => t.getHandlerFunction() === 'sincronizar')
     .forEach((t) => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('sincronizar').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('sincronizar').timeBased().everyMinutes(CADA_MINUTOS).create();
+  PropertiesService.getScriptProperties().deleteProperty('huella');
   sincronizar();
 }
 
-// Se ejecuta sola cada hora (también puedes ejecutarla a mano)
+// Se ejecuta sola cada 10 minutos (también puedes ejecutarla a mano)
 function sincronizar() {
   const libro = SpreadsheetApp.openById(HOJA_ID);
   const zona = libro.getSpreadsheetTimeZone();
@@ -31,6 +36,17 @@ function sincronizar() {
     console.warn('No encontré hojas de PLANILLA ni de SP visibles.');
     return;
   }
+  // ¿Cambió algo desde el último envío? (huella de todo el contenido)
+  const props = PropertiesService.getScriptProperties();
+  const cuerpo = JSON.stringify(hojas);
+  const huella = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, cuerpo, Utilities.Charset.UTF_8));
+  const ultimoEnvio = Number(props.getProperty('enviado') || 0);
+  const vieja = Date.now() - ultimoEnvio > ENVIO_FORZADO_HORAS * 3600 * 1000;
+  if (huella === props.getProperty('huella') && !vieja) {
+    console.log('Sin cambios en la hoja.');
+    return;
+  }
+
   const respuesta = UrlFetchApp.fetch(CHAMBEA_URL, {
     method: 'post',
     contentType: 'application/json',
@@ -38,6 +54,10 @@ function sincronizar() {
     muteHttpExceptions: true,
   });
   console.log(respuesta.getResponseCode() + ' ' + respuesta.getContentText().slice(0, 800));
+  if (respuesta.getResponseCode() === 200) {
+    props.setProperty('huella', huella);
+    props.setProperty('enviado', String(Date.now()));
+  }
 }
 
 // Hojas de planilla o de SP: por nombre o por su encabezado

@@ -21,7 +21,7 @@ import { supabase } from './lib/supabase'
 import { lazySeguro } from './lib/cargaSegura'
 import Fallo from './components/Fallo'
 import { VERSION, NOVEDADES, novedadesPendientes, hayNovedades, marcarNovedadesVistas, primeraVez, paraCuenta } from './lib/version'
-import { refrescarPush } from './lib/push'
+import { refrescarPush, estadoPush, necesitaInstalar } from './lib/push'
 import { prepararSonido } from './lib/sonido'
 
 const Admin = lazySeguro(() => import('./pages/admin/Admin.jsx'))
@@ -67,7 +67,10 @@ export default function App() {
     const instalada = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
     const latir = (abrir = false) => {
       if (document.visibilityState !== 'visible') return
-      supabase.rpc('latido', { p_version: VERSION, p_instalada: instalada, p_abrir: abrir }).then(() => {}, () => {})
+      // Al abrir, también el estado de los avisos del teléfono (para saber por qué a alguien no le llegan)
+      const estado = abrir ? (necesitaInstalar() ? Promise.resolve('instalar') : estadoPush().catch(() => null)) : Promise.resolve(null)
+      estado.then((p_avisos) => supabase.rpc('latido', { p_version: VERSION, p_instalada: instalada, p_abrir: abrir, ...(p_avisos ? { p_avisos } : {}) }))
+        .then(() => {}, () => {})
     }
     latir(true)
     refrescarPush()

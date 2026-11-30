@@ -30,11 +30,22 @@ export default function Inicio({ cuenta, permutas = true, avisar, onAbrirSolicit
   const [anuncio, setAnuncio] = useState(null)
   const [estadoAvisos] = useEstadoAvisos()
   const [verAvisos, setVerAvisos] = useState(false)
+  // Sin avisos activados: la ventana para activarlos se abre sola una vez al día (el aviso pequeño sigue visible)
+  useEffect(() => {
+    if (estadoAvisos !== 'inactivo') return
+    try {
+      const dia = hoy()
+      if (localStorage.getItem('chambea.avisos.abierto') === dia) return
+      localStorage.setItem('chambea.avisos.abierto', dia)
+    } catch { return }
+    const t = setTimeout(() => setVerAvisos(true), 1200)
+    return () => clearTimeout(t)
+  }, [estadoAvisos])
   const [avisosCerrado, setAvisosCerrado] = useState(() => {
     try { return Number(localStorage.getItem('chambea.avisos.cerrado') || 0) > Date.now() } catch { return false }
   })
   const cerrarAvisos = () => {
-    try { localStorage.setItem('chambea.avisos.cerrado', String(Date.now() + 3 * 864e5)) } catch { /* nada */ }
+    try { localStorage.setItem('chambea.avisos.cerrado', String(Date.now() + 864e5)) } catch { /* nada */ }
     setAvisosCerrado(true)
   }
 

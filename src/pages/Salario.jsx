@@ -294,15 +294,10 @@ function Resumen({ pagos, todos, tipo, anio, onVer }) {
 
               {/* Cifras: la del elegido va en una etiqueta destacada */}
               {serie.map((p, i) => (sel === i ? (
-                <g key={p.clave} className="animar-entrada cursor-pointer" role="button" tabIndex={0} aria-label={`Ver el detalle del pago del ${fechaCorta(p.fechaPago)}`}
-                  onClick={(e) => { e.stopPropagation(); onVer(p.clave) }} onKeyDown={(e) => { if (e.key === 'Enter') onVer(p.clave) }}>
-                  <rect x={x(i) - 29} y={y(p.neto) - 29} width="58" height="21" rx="10.5" fill={color} />
+                <g key={p.clave} className="animar-entrada" pointerEvents="none">
+                  <rect x={x(i) - 22} y={y(p.neto) - 27} width="44" height="19" rx="9.5" fill={color} />
                   <path d={`M${x(i) - 4},${y(p.neto) - 8.5} L${x(i)},${y(p.neto) - 4} L${x(i) + 4},${y(p.neto) - 8.5} Z`} fill={color} />
-                  {/* ojo: abre el detalle */}
-                  <g transform={`translate(${x(i) - 17},${y(p.neto) - 18.5})`} fill="none" stroke="#fff" strokeWidth="1.4">
-                    <path d="M-6,0 Q0,-5.2 6,0 Q0,5.2 -6,0 Z" /><circle r="1.9" fill="#fff" stroke="none" />
-                  </g>
-                  <text x={x(i) + 7} y={y(p.neto) - 15} textAnchor="middle" className="mono" fill="#fff" fontSize="10" fontWeight="700">{corto(p.neto)}</text>
+                  <text x={x(i)} y={y(p.neto) - 14} textAnchor="middle" className="mono" fill="#fff" fontSize="10" fontWeight="700">{corto(p.neto)}</text>
                 </g>
               ) : (
                 <text key={p.clave} x={x(i)} y={y(p.neto) - 9} textAnchor="middle" className="mono fill-slate-500" fontSize="8.5" opacity={sel != null ? 0.5 : 1} pointerEvents="none">{corto(p.neto)}</text>
