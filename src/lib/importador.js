@@ -9,7 +9,7 @@ const ZONA = '-06:00' // El Salvador: UTC-6 todo el año (sin horario de verano)
 const RE_TURNO = /(\d{1,2}):(\d{2})\s*(am|pm)\s*-\s*(\d{1,2}):(\d{2})\s*(am|pm)/i
 const RE_REFERENCIAS = /REFERENCIAS|RERERENCIAS/i
 // Textos que se sabe que NO son turno (no se avisan como "no reconocidos")
-const RE_SIN_TURNO = /^(libre|vacaci[oó]n|permiso.*|incapacidad.*|-|)$/i
+const RE_SIN_TURNO = /^(libre|vacaci[oó]n(es)?|permiso.*|incapacidad.*|-|)$/i
 const ETIQUETAS_SP = new Set(['COMIDA', 'DESCANSO', 'TURNO NOCTURNO', 'TOTAL', 'MEDICO / FECHA'])
 
 const texto = (v) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim())
@@ -186,7 +186,7 @@ function leerPlanilla(data, ctx) {
     if (!nombre || leerHorario(nombre)) continue
     const area = simple ? 'TRIAJE' : normalizar(f[2])
     if (!area || leerHorario(area)) continue
-    const supervisor = area === 'SUPERVISOR'
+    const supervisor = /SUPERVISOR/.test(area)
     for (const { col, fecha } of dias) {
       const horario = leerHorario(f[col])
       if (!horario) {
