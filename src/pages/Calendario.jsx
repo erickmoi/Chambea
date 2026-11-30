@@ -23,7 +23,7 @@ const VISTAS = [
 const leer = (k, d) => { try { return localStorage.getItem(k) || d } catch { return d } }
 const guardar = (k, v) => { try { localStorage.setItem(k, v) } catch { /* sin almacenamiento */ } }
 
-export default function Calendario({ cuenta, avisar, onAbrirSolicitud, verResumen = false }) {
+export default function Calendario({ cuenta, permutas = true, avisar, onAbrirSolicitud, verResumen = false }) {
   const [vista, setVista] = useState(() => leer('chambea.vista', 'agenda'))
   const [cursor, setCursor] = useState(hoy)
   const [filtro, setFiltro] = useState(() => leer('chambea.filtro', 'todo'))
@@ -206,7 +206,7 @@ export default function Calendario({ cuenta, avisar, onAbrirSolicitud, verResume
 
       {sel && !accion && (
         <HojaTurno t={sel} publicado={publicados[sel.id]} onCerrar={cerrarTodo}
-          onBuscar={cuenta.en_permutas === false || otra ? undefined : () => setAccion('buscar')} onPublicar={() => setAccion('publicar')}
+          onBuscar={cuenta.en_permutas === false || otra || !permutas ? undefined : () => setAccion('buscar')} onPublicar={() => setAccion('publicar')}
           textoCorregir={cuenta.agrega_turnos && sel.manual ? 'Editar o quitar este turno' : undefined}
           onVerSolicitud={(id) => { cerrarTodo(); onAbrirSolicitud(id) }}
           onDeTurno={() => { const f = sel.fecha; cerrarTodo(); setDeTurno(f) }}
@@ -386,7 +386,7 @@ function Mes({ cursor, porDia, dia, onDia, publicados, onTurno, onDeTurno, conHo
 }
 
 // ---------------------------------------------------------------- administración: elegir de quién ver el horario
-function ElegirPersona({ actual, onCerrar, onElegir }) {
+export function ElegirPersona({ actual, onCerrar, onElegir }) {
   const [lista, setLista] = useState(null)
   const [filtro, setFiltro] = useState('')
   useEffect(() => {

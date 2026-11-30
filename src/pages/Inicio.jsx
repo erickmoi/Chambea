@@ -17,7 +17,7 @@ const saludo = () => {
   return h < 12 ? 'Buenos días' : h < 18 ? 'Buenas tardes' : 'Buenas noches'
 }
 
-export default function Inicio({ cuenta, avisar, onAbrirSolicitud, onIr, recarga }) {
+export default function Inicio({ cuenta, permutas = true, avisar, onAbrirSolicitud, onIr, recarga }) {
   const [turnos, setTurnos] = useState(null)
   const [sinConexion, setSinConexion] = useState(false)
   const [pend, setPend] = useState(null)
@@ -127,7 +127,7 @@ export default function Inicio({ cuenta, avisar, onAbrirSolicitud, onIr, recarga
         <div className="min-w-0 space-y-3">
           {!turnos && !error && <div className="esqueleto h-56" />}
           {turnos && (principal
-            ? <TurnoPrincipal t={principal} enCurso={!!actual} ahora={ahora} cuenta={cuenta} onClick={() => abrir(principal)} />
+            ? <TurnoPrincipal t={principal} enCurso={!!actual} ahora={ahora} cuenta={cuenta} permutas={permutas} onClick={() => abrir(principal)} />
             : (
               <div className="tarjeta py-8 text-center">
                 <Icono n="cama" size={44} className="mx-auto text-marca-texto" />
@@ -155,11 +155,11 @@ export default function Inicio({ cuenta, avisar, onAbrirSolicitud, onIr, recarga
 
         {/* ------------------------------------------------ columna 2: pendientes y accesos */}
         <div className="min-w-0 space-y-4">
-          <Pendientes lista={pend} onAbrir={onAbrirSolicitud} />
+          {permutas && <Pendientes lista={pend} onAbrir={onAbrirSolicitud} />}
 
           <nav aria-label="Accesos rápidos" className="grid grid-cols-2 gap-2">
             <Acceso icono="equipo" texto="¿Quién está hoy?" onClick={() => setDeTurno(hoy())} />
-            <Acceso icono="cambio" texto="Permutas" onClick={() => onIr('bolsa')} />
+            {permutas && <Acceso icono="cambio" texto="Permutas" onClick={() => onIr('bolsa')} />}
             <Acceso icono="calendario" texto="Mi horario" onClick={() => onIr('horario')} />
             <Acceso icono="grafica" texto="Resumen del mes" onClick={() => onIr('horario', { resumen: true })} />
           </nav>
@@ -168,7 +168,7 @@ export default function Inicio({ cuenta, avisar, onAbrirSolicitud, onIr, recarga
 
       {sel && !accion && (
         <HojaTurno t={sel} publicado={publicados[sel.id]} onCerrar={cerrarTodo}
-          onBuscar={cuenta.en_permutas === false ? undefined : () => setAccion('buscar')} onPublicar={() => setAccion('publicar')}
+          onBuscar={cuenta.en_permutas === false || !permutas ? undefined : () => setAccion('buscar')} onPublicar={() => setAccion('publicar')}
           textoCorregir={cuenta.agrega_turnos && sel.manual ? 'Editar o quitar este turno' : undefined}
           onVerSolicitud={(id) => { cerrarTodo(); onAbrirSolicitud(id) }}
           onDeTurno={() => { const f = sel.fecha; cerrarTodo(); setDeTurno(f) }}
@@ -183,7 +183,7 @@ export default function Inicio({ cuenta, avisar, onAbrirSolicitud, onIr, recarga
 }
 
 // ---------------------------------------------------------------- turno grande
-function TurnoPrincipal({ t, enCurso, ahora, cuenta, onClick }) {
+function TurnoPrincipal({ t, enCurso, ahora, cuenta, permutas, onClick }) {
   const m = momento(t)
   const ini = new Date(t.inicio).getTime()
   const fin = new Date(t.fin).getTime()
@@ -238,7 +238,7 @@ function TurnoPrincipal({ t, enCurso, ahora, cuenta, onClick }) {
       )}
 
       {/* Solo se puede cambiar con anticipación: si ya está en curso no se ofrece */}
-      {!enCurso && cuenta.en_permutas !== false && (
+      {!enCurso && cuenta.en_permutas !== false && permutas && (
         <button onClick={onClick} className="flex w-full items-center justify-center gap-1.5 border-t border-slate-200 py-3 text-sm font-semibold text-marca-texto hover:bg-slate-50">
           <Icono n="cambio" size={18} />Cambiar este turno
         </button>

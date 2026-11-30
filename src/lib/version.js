@@ -1,7 +1,7 @@
 // Versión visible en Ajustes y notas de "Novedades" (se muestran una vez por versión)
 // Un punto puede ser texto (para todos) o { texto, admin: true } (solo lo ve la administración).
 // Una versión sin puntos para alguien no se le muestra.
-export const VERSION = '0.7.1'
+export const VERSION = '0.8.0'
 
 export const NOVEDADES = [
   {

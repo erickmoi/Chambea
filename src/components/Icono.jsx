@@ -56,6 +56,9 @@ import I_cafe from '@phosphor-icons/core/duotone/coffee-duotone.svg?raw'
 import I_reloj from '@phosphor-icons/core/duotone/clock-duotone.svg?raw'
 import I_equipo from '@phosphor-icons/core/duotone/users-three-duotone.svg?raw'
 import I_grafica from '@phosphor-icons/core/duotone/chart-bar-duotone.svg?raw'
+import I_salario from '@phosphor-icons/core/duotone/hand-coins-duotone.svg?raw'
+import I_calculadora from '@phosphor-icons/core/duotone/calculator-duotone.svg?raw'
+import I_dinero from '@phosphor-icons/core/duotone/money-duotone.svg?raw'
 import I_alarma from '@phosphor-icons/core/duotone/alarm-duotone.svg?raw'
 import I_huella from '@phosphor-icons/core/duotone/fingerprint-duotone.svg?raw'
 import I_letra from '@phosphor-icons/core/duotone/text-aa-duotone.svg?raw'
@@ -76,7 +79,7 @@ const UI = {
   ver: Eye, ocultar: EyeSlash, salir: SignOut, llave: Key, inicio: House, admin: Gear, cuenta: UserCircle,
   espera: Hourglass, check: Check,
   lista: I_lista, semana: I_semana, mes: I_mes, anterior: I_anterior, siguiente: I_siguiente, whatsapp: I_whatsapp, descargar: I_descargar, mas: I_mas, sol: I_sol, luna: I_luna, pc: I_pc, novedades: I_novedades, proponer: I_proponer, hola: I_hola, cancelar: I_cancelar, buscar: I_buscar, trato: I_trato, historial: I_historial, filtro: I_filtro, compartir: I_compartir, sinRed: I_sinRed, recargar: I_recargar, ceder: I_ceder, cobertura: I_cobertura, celular: I_celular, dado: DiceFive, seguridad: ShieldCheck, notificaciones: Bell, prohibido: Prohibit, tarde: I_tarde, manana: I_manana,
-  auriculares: I_auriculares, comida: I_comida, cafe: I_cafe, reloj: I_reloj, equipo: I_equipo, grafica: I_grafica, alarma: I_alarma, huella: I_huella, letra: I_letra, vibrar: I_vibrar, cama: I_cama, repetir: I_repetir, calendarioOk: I_calendarioOk, cuentaAtras: I_cuentaAtras, bandeja: I_bandeja, cohete: I_cohete, campanaSuena: I_campanaSuena,
+  auriculares: I_auriculares, comida: I_comida, cafe: I_cafe, reloj: I_reloj, equipo: I_equipo, grafica: I_grafica, salario: I_salario, calculadora: I_calculadora, dinero: I_dinero, alarma: I_alarma, huella: I_huella, letra: I_letra, vibrar: I_vibrar, cama: I_cama, repetir: I_repetir, calendarioOk: I_calendarioOk, cuentaAtras: I_cuentaAtras, bandeja: I_bandeja, cohete: I_cohete, campanaSuena: I_campanaSuena,
 }
 const OTROS_PESOS = { bold: { cerrar: XBold } }
 

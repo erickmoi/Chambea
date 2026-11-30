@@ -25,8 +25,9 @@ import { refrescarPush } from './lib/push'
 import { prepararSonido } from './lib/sonido'
 
 const Admin = lazySeguro(() => import('./pages/admin/Admin.jsx'))
+const Salario = lazySeguro(() => import('./pages/Salario.jsx'))
 
-const VISTAS = ['inicio', 'horario', 'bolsa', 'admin', 'cuenta']
+const VISTAS = ['inicio', 'horario', 'bolsa', 'salario', 'admin', 'cuenta']
 // Enlaces viejos (?vista=usuarios / importar) llevan a Administración
 const vistaDe = (v) => (['usuarios', 'importar'].includes(v) ? 'admin' : VISTAS.includes(v) ? v : pantallaInicial())
 const params = () => new URLSearchParams(window.location.search)
@@ -98,12 +99,18 @@ export default function App() {
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off) }
   }, [])
 
-  // Logo elegido por la administración
+  // Logo y pestañas visibles (los elige la administración). Se recuerdan para no parpadear al abrir.
+  const [visibles, setVisibles] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('chambea.pestanas')) || { permutas: false, salario: false } } catch { return { permutas: false, salario: false } }
+  })
   useEffect(() => {
     if (!listo) return
-    supabase.from('ajustes').select('logo').eq('id', 1).single()
-      .then(({ data }) => { if (data?.logo && data.logo !== logoGuardado()) aplicarLogo(data.logo) }, () => {})
-  }, [listo])
+    supabase.from('ajustes').select('logo, pestanas').eq('id', 1).single()
+      .then(({ data }) => {
+        if (data?.logo && data.logo !== logoGuardado()) aplicarLogo(data.logo)
+        if (data?.pestanas) { setVisibles(data.pestanas); try { localStorage.setItem('chambea.pestanas', JSON.stringify(data.pestanas)) } catch { /* nada */ } }
+      }, () => {})
+  }, [listo, recarga])
 
   useEffect(() => {
     if (!listo || !cuenta?.telefono) return
@@ -118,11 +125,16 @@ export default function App() {
   if (!cuenta.telefono) return <PedirWhatsApp />
 
   const admin = esAdmin(cuenta)
-  const actual = vista === 'admin' && !admin ? 'inicio' : vista
+  // Pestañas que la administración ocultó: el equipo no las ve; los admins sí, marcadas como ocultas
+  const verPermutas = admin || visibles?.permutas !== false
+  const verSalario = admin || visibles?.salario === true
+  const oculta = { bolsa: visibles?.permutas === false, salario: visibles?.salario !== true }
+  const actual = (vista === 'admin' && !admin) || (vista === 'bolsa' && !verPermutas) || (vista === 'salario' && !verSalario) ? 'inicio' : vista
   const pestanas = [
     { id: 'inicio', texto: 'Inicio', icono: 'inicio' },
     { id: 'horario', texto: 'Horario', icono: 'calendario' },
-    { id: 'bolsa', texto: 'Permutas', icono: 'cambio', cuenta: pendientes },
+    ...(verPermutas ? [{ id: 'bolsa', texto: 'Permutas', icono: 'cambio', cuenta: pendientes, oculta: admin && oculta.bolsa }] : []),
+    ...(verSalario ? [{ id: 'salario', texto: 'Salario', icono: 'salario', oculta: admin && oculta.salario }] : []),
     ...(admin ? [{ id: 'admin', texto: 'Admin', icono: 'seguridad' }] : []),
     { id: 'cuenta', texto: 'Cuenta', icono: 'cuenta' },
   ]
@@ -155,6 +167,7 @@ export default function App() {
             <button key={p.id} onClick={() => ir(p.id)} aria-current={actual === p.id ? 'page' : undefined}
               className={`mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left font-medium transition ${actual === p.id ? 'bg-marca-claro text-marca-texto' : 'text-slate-700 hover:bg-slate-100'}`}>
               <Icono n={p.icono} size={22} />{p.texto}
+              {p.oculta && <span title="Oculta para el equipo" className="ml-auto text-slate-400"><Icono n="ocultar" size={16} /></span>}
               {p.cuenta > 0 && <span className="ml-auto rounded-full bg-red-600 px-2 text-xs font-bold leading-5 text-white" aria-label={`${p.cuenta} pendientes`}>{p.cuenta}</span>}
             </button>
           ))}
@@ -186,9 +199,10 @@ export default function App() {
       <main id="contenido" key={actual} className="animar-entrada">
         <Fallo key={vista}>
         <Suspense fallback={<div className="mx-auto max-w-lg p-6"><Cargando /></div>}>
-          {actual === 'inicio' && <Inicio cuenta={cuenta} avisar={avisar} onAbrirSolicitud={setSolicitud} onIr={ir} recarga={recarga} />}
-          {actual === 'horario' && <Calendario cuenta={cuenta} avisar={avisar} onAbrirSolicitud={setSolicitud} verResumen={verResumen} />}
+          {actual === 'inicio' && <Inicio cuenta={cuenta} permutas={verPermutas} avisar={avisar} onAbrirSolicitud={setSolicitud} onIr={ir} recarga={recarga} />}
+          {actual === 'horario' && <Calendario cuenta={cuenta} permutas={verPermutas} avisar={avisar} onAbrirSolicitud={setSolicitud} verResumen={verResumen} />}
           {actual === 'bolsa' && <Bolsa cuenta={cuenta} avisar={avisar} onAbrirSolicitud={setSolicitud} recarga={recarga} pendientes={pendientes} />}
+          {actual === 'salario' && <Salario cuenta={cuenta} avisar={avisar} />}
           {actual === 'admin' && <Admin inicial={adminInicial} />}
           {actual === 'cuenta' && <MiCuenta onNovedades={() => setNovedades(true)} onRecorrido={() => setRecorrido(true)} onIr={ir} />}
         </Suspense>
@@ -203,6 +217,7 @@ export default function App() {
               className={`flex min-h-14 flex-1 flex-col items-center gap-0.5 py-2 text-xs font-semibold transition ${actual === p.id ? 'text-marca-texto' : 'text-slate-600'}`}>
               <span className={`relative rounded-full px-4 py-1 transition-all duration-200 ${actual === p.id ? 'scale-105 bg-marca-claro' : ''}`}>
                 <Icono n={p.icono} size={22} />
+                {p.oculta && <span className="absolute -top-0.5 -left-0.5 rounded-full bg-superficie text-slate-400" title="Oculta para el equipo"><Icono n="ocultar" size={13} /></span>}
                 {p.cuenta > 0 && (
                   <span key={p.cuenta} className="animar-pop absolute -top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white ring-2 ring-superficie">
                     {p.cuenta > 9 ? '9+' : p.cuenta}<span className="sr-only"> pendientes</span>

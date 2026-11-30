@@ -1,4 +1,5 @@
 // Cuenta y ajustes personales (solo para quien los cambia). Los ajustes generales del admin están en Admin → Ajustes.
+import { CATEGORIAS, unirConfig, dinero } from '../lib/salario'
 import { sonidoActivo, guardarSonido, sonar } from '../lib/sonido'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, mensajeError } from '../lib/supabase'
@@ -336,6 +337,108 @@ function Instalar() {
 }
 
 // Ajustes generales (solo admin): afectan a todo el equipo
+// Qué pestañas ve el equipo (los admins las ven todas, marcadas si están ocultas). Se guarda al tocar.
+const PESTANAS_CONTROL = [
+  { id: 'permutas', texto: 'Permutas', icono: 'cambio', ayuda: 'Al ocultarla, el equipo no ve solicitudes, no puede publicar y no recibe avisos de permutas.' },
+  { id: 'salario', texto: 'Cálculo de salario', icono: 'salario', ayuda: 'Cada quien ve solo sus pagos; la administración puede ver los de todos.' },
+]
+function PestanasVisibles({ inicial, avisar }) {
+  const [p, setP] = useState({ permutas: true, salario: false, ...(inicial || {}) })
+  const cambiar = async (id, v) => {
+    const nuevo = { ...p, [id]: v }
+    setP(nuevo)
+    try {
+      await rpc('guardar_pestanas', { p_pestanas: nuevo })
+      try { localStorage.setItem('chambea.pestanas', JSON.stringify(nuevo)) } catch { /* nada */ }
+      avisar(v ? 'Pestaña visible para el equipo' : 'Pestaña oculta para el equipo')
+    } catch (e) { setP(p); avisar(e.message, 'error') }
+  }
+  return (
+    <section className="tarjeta space-y-3">
+      <h3 className="flex items-center gap-2 font-bold text-slate-900"><Icono n="ver" size={20} />Pestañas visibles</h3>
+      <p className="text-xs text-slate-500">Inicio, Horario y Cuenta siempre se ven. Tú ves todas, con <Icono n="ocultar" size={13} className="inline" /> en las que el equipo no ve.</p>
+      {PESTANAS_CONTROL.map((x) => (
+        <Interruptor key={x.id} activo={!!p[x.id]} onCambio={(v) => cambiar(x.id, v)} etiqueta={x.texto} ayuda={x.ayuda} />
+      ))}
+    </section>
+  )
+}
+
+// Campo numérico (fuera del componente para no perder el foco al escribir)
+function Campo({ texto, valor, onCambio, paso = '0.01', sufijo }) {
+  return (
+    <label className="flex items-center justify-between gap-2 text-sm text-slate-700">{texto}
+      <span className="flex items-center gap-1"><input type="number" step={paso} className="input mono w-28 text-right" value={valor} onChange={(e) => onCambio(e.target.value === '' ? 0 : Number(e.target.value))} />{sufijo}</span>
+    </label>
+  )
+}
+
+// Tarifas de salario por defecto (cada persona puede ajustar las suyas en Salario → Tarifas)
+function TarifasGenerales({ inicial, avisar }) {
+  const cfg = unirConfig(inicial, null)
+  const [abierto, setAbierto] = useState(false)
+  const [c, setC] = useState(cfg)
+  const [festivos, setFestivos] = useState((cfg.festivos_extra || []).join(', '))
+  const [guardando, setGuardando] = useState(false)
+  const pl = (campo, v) => setC((x) => ({ ...x, planilla: { ...x.planilla, [campo]: v } }))
+  const guardar = async () => {
+    setGuardando(true)
+    try {
+      const fe = festivos.split(/[,\s]+/).map((x) => x.trim()).filter((x) => /^\d{2}-\d{2}$/.test(x))
+      await rpc('guardar_salario_general', { p_config: { ...c, festivos_extra: fe } })
+      avisar('Tarifas guardadas')
+    } catch (e) { avisar(e.message, 'error') } finally { setGuardando(false) }
+  }
+  return (
+    <section className="tarjeta space-y-3">
+      <button className="flex w-full items-center justify-between" onClick={() => setAbierto(!abierto)}>
+        <h3 className="flex items-center gap-2 font-bold text-slate-900"><Icono n="calculadora" size={20} />Tarifas de salario</h3>
+        <Icono n={abierto ? 'cerrar' : 'siguiente'} size={18} className="text-slate-500" />
+      </button>
+      {!abierto ? <p className="text-xs text-slate-500">Sueldo base {dinero(cfg.planilla.base_quincena)} por quincena · AFP {cfg.planilla.afp} % · ISSS {cfg.planilla.isss} % (tope {dinero(cfg.planilla.isss_tope)}/mes) · SP 12 h {dinero(cfg.sp.tarifas[12])}</p> : (
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <p className="etiqueta">Planilla</p>
+            <Campo texto="Sueldo base por quincena" valor={c.planilla.base_quincena} onCambio={(v) => pl('base_quincena', v)} />
+            {CATEGORIAS.map((k) => (
+              <Campo key={k.id} texto={`${k.texto} ($/h)`} paso="0.0001" valor={c.planilla.tarifas[k.id]}
+                onCambio={(v) => setC((x) => ({ ...x, planilla: { ...x.planilla, tarifas: { ...x.planilla.tarifas, [k.id]: v } } }))} />
+            ))}
+            <Campo texto="AFP" valor={c.planilla.afp} onCambio={(v) => pl('afp', v)} sufijo="%" />
+            <Campo texto="ISSS" valor={c.planilla.isss} onCambio={(v) => pl('isss', v)} sufijo="%" />
+            <Campo texto="Tope de ISSS al mes" valor={c.planilla.isss_tope} onCambio={(v) => pl('isss_tope', v)} sufijo="$" />
+            <details className="rounded-xl bg-slate-50 p-2 text-xs text-slate-600">
+              <summary className="cursor-pointer font-semibold">Tabla de renta quincenal</summary>
+              {c.planilla.renta.map((t, i) => (
+                <div key={i} className="mt-2 grid grid-cols-4 gap-1">
+                  {['hasta', 'fijo', 'pct', 'sobre'].map((f) => (
+                    <label key={f}>{({ hasta: 'Hasta $', fijo: 'Cuota $', pct: '%', sobre: 'Sobre $' })[f]}
+                      <input type="number" step="0.01" className="input mono mt-0.5 px-1 py-1 text-xs" value={t[f] ?? ''} placeholder={f === 'hasta' ? 'sin tope' : ''}
+                        onChange={(e) => setC((x) => ({ ...x, planilla: { ...x.planilla, renta: x.planilla.renta.map((r, k) => (k === i ? { ...r, [f]: e.target.value === '' ? null : Number(e.target.value) } : r)) } }))} />
+                    </label>
+                  ))}
+                </div>
+              ))}
+            </details>
+          </div>
+          <div className="space-y-2">
+            <p className="etiqueta">Servicios Profesionales (por turno)</p>
+            {Object.keys(c.sp.tarifas).sort((x, y) => y - x).map((h) => (
+              <Campo key={h} texto={`Turno de ${h} h`} valor={c.sp.tarifas[h]} onCambio={(v) => setC((x) => ({ ...x, sp: { ...x.sp, tarifas: { ...x.sp.tarifas, [h]: v } } }))} />
+            ))}
+            <Campo texto="Retención de renta" valor={c.sp.retencion} onCambio={(v) => setC((x) => ({ ...x, sp: { ...x.sp, retencion: v } }))} sufijo="%" />
+          </div>
+          <label className="block text-sm text-slate-700">Festivos adicionales (MM-DD, separados por coma)
+            <input className="input mono mt-1" value={festivos} placeholder="Ej. 08-03, 08-05" onChange={(e) => setFestivos(e.target.value)} />
+            <span className="mt-1 block text-xs text-slate-500">Los del Código de Trabajo y la Semana Santa ya se calculan solos.</span>
+          </label>
+          <button className="btn-primario w-full" disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar tarifas'}</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function AjustesAdmin({ avisar }) {
   const [a, setA] = useState(null)
   const [guardando, setGuardando] = useState(false)
@@ -362,6 +465,9 @@ export function AjustesAdmin({ avisar }) {
   return (
     <div className="space-y-4 pb-20">
       <p className="text-sm text-slate-600">Estos ajustes aplican a <b>todo el equipo</b>. Cada quien tiene además sus ajustes personales en Cuenta.</p>
+
+      <PestanasVisibles inicial={a.pestanas} avisar={avisar} />
+      <TarifasGenerales inicial={a.salario_config} avisar={avisar} />
 
       <section className="tarjeta space-y-3">
         <h3 className="flex items-center gap-2 font-bold text-slate-900"><Icono n="novedades" size={20} />Logo de la app</h3>
