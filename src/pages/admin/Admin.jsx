@@ -22,7 +22,7 @@ const SECCIONES = [
   { id: 'ajustes', texto: 'Ajustes', icono: 'admin' },
 ]
 
-export default function Admin({ inicial }) {
+export default function Admin({ inicial, recarga = 0 }) {
   const [sec, setSec] = useState(() => { if (inicial) return inicial; try { const v = localStorage.getItem('chambea.admin'); return v === 'reglas' ? 'ajustes' : v || 'panel' } catch { return 'panel' } })
   const [aviso, setAviso] = useState(null)
   const cerrarAviso = useCallback(() => setAviso(null), [])
@@ -79,6 +79,7 @@ function Panel({ irA }) {
     } catch (e) { setError(e.message) }
   }, [])
   useEffect(() => { cargar() }, [cargar])
+  useEffect(() => { if (recarga) cargar() }, [recarga]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <div className="flex items-center justify-between gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}<button className="btn-secundario px-3 py-1.5 text-sm" onClick={cargar}>Reintentar</button></div>
   if (!p) return <Cargando filas={4} />

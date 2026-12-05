@@ -23,7 +23,7 @@ const VISTAS = [
 const leer = (k, d) => { try { return localStorage.getItem(k) || d } catch { return d } }
 const guardar = (k, v) => { try { localStorage.setItem(k, v) } catch { /* sin almacenamiento */ } }
 
-export default function Calendario({ cuenta, permutas = true, avisar, onAbrirSolicitud, verResumen = false }) {
+export default function Calendario({ cuenta, permutas = true, avisar, onAbrirSolicitud, verResumen = false, recarga = 0 }) {
   const [vista, setVista] = useState(() => leer('chambea.vista', 'agenda'))
   const [cursor, setCursor] = useState(hoy)
   const [filtro, setFiltro] = useState(() => leer('chambea.filtro', 'todo'))
@@ -77,6 +77,7 @@ export default function Calendario({ cuenta, permutas = true, avisar, onAbrirSol
   }, [personaId, otra, desde, hasta])
 
   useEffect(() => { cargar() }, [cargar])
+  useEffect(() => { if (recarga) cargar() }, [recarga]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const turnos = useMemo(() => (datos?.turnos || []).filter((t) => filtro === 'todo' || t.seccion === filtro), [datos, filtro])
   const porDia = useMemo(() => {

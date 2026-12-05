@@ -17,7 +17,7 @@ import {
 const rango = (q) => `${Number(q.desde.slice(8))}–${Number(q.hasta.slice(8))} ${mesCorto(q.desde)}`
 const horasTexto = (h) => (Number.isInteger(h) ? `${h} h` : `${h.toFixed(2).replace(/0$/, '')} h`)
 
-export default function Salario({ cuenta, avisar }) {
+export default function Salario({ cuenta, avisar, recarga = 0 }) {
   const admin = esAdmin(cuenta)
   const [persona, setPersona] = useState(null) // null = yo
   const [elegir, setElegir] = useState(false)
@@ -42,6 +42,7 @@ export default function Salario({ cuenta, avisar }) {
     } catch (e) { setError(e.message) }
   }, [personaId])
   useEffect(() => { setDatos(null); setTurnos(null); cargar() }, [cargar])
+  useEffect(() => { if (recarga) cargar() }, [recarga]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { localStorage.setItem('chambea.salario.tipo', tipo) } catch { /* nada */ } }, [tipo])
 
   const cfg = useMemo(() => unirConfig(datos?.general, datos?.personal), [datos])

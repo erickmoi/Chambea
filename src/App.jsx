@@ -1,4 +1,5 @@
 // Armazón: navegación inferior (celular) o lateral (PC), campanita, enlaces directos y novedades
+import Jalar from './components/Jalar'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth, esAdmin } from './lib/auth'
 import Login from './pages/Login.jsx'
@@ -33,7 +34,7 @@ const vistaDe = (v) => (['usuarios', 'importar'].includes(v) ? 'admin' : VISTAS.
 const params = () => new URLSearchParams(window.location.search)
 
 export default function App() {
-  const { session, cuenta, cargando } = useAuth()
+  const { session, cuenta, cargando, recargarCuenta } = useAuth()
   const [vista, setVista] = useState(() => vistaDe(params().get('vista')))
   const [verResumen, setVerResumen] = useState(false)
   const [adminInicial, setAdminInicial] = useState(null)
@@ -82,6 +83,12 @@ export default function App() {
   }, [listo])
 
   const avisar = useCallback((texto, tipo = 'ok') => setAviso({ texto, tipo }), [])
+  // Jalar hacia abajo: vuelve a traer todo (pantalla actual, avisos, pendientes, cuenta) y busca versión nueva de la app
+  const actualizarTodo = useCallback(async () => {
+    setRecarga((n) => n + 1)
+    navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {})
+    await Promise.allSettled([recargarAvisos?.(), cargarPendientes?.(), recargarCuenta?.(), new Promise((r) => setTimeout(r, 700))])
+  }, [recargarAvisos, cargarPendientes, recargarCuenta])
   const cerrarAviso = useCallback(() => setAviso(null), [])
 
   // La URL refleja la vista y la solicitud abierta (para enlaces de avisos y WhatsApp)
@@ -199,14 +206,15 @@ export default function App() {
         </p>
       )}
 
+      <Jalar onActualizar={actualizarTodo} />
       <main id="contenido" key={actual} className="animar-entrada">
         <Fallo key={vista}>
         <Suspense fallback={<div className="mx-auto max-w-lg p-6"><Cargando /></div>}>
           {actual === 'inicio' && <Inicio cuenta={cuenta} permutas={verPermutas} avisar={avisar} onAbrirSolicitud={setSolicitud} onIr={ir} recarga={recarga} />}
-          {actual === 'horario' && <Calendario cuenta={cuenta} permutas={verPermutas} avisar={avisar} onAbrirSolicitud={setSolicitud} verResumen={verResumen} />}
+          {actual === 'horario' && <Calendario cuenta={cuenta} permutas={verPermutas} avisar={avisar} onAbrirSolicitud={setSolicitud} verResumen={verResumen} recarga={recarga} />}
           {actual === 'bolsa' && <Bolsa cuenta={cuenta} avisar={avisar} onAbrirSolicitud={setSolicitud} recarga={recarga} pendientes={pendientes} />}
-          {actual === 'salario' && <Salario cuenta={cuenta} avisar={avisar} />}
-          {actual === 'admin' && <Admin inicial={adminInicial} />}
+          {actual === 'salario' && <Salario cuenta={cuenta} avisar={avisar} recarga={recarga} />}
+          {actual === 'admin' && <Admin inicial={adminInicial} recarga={recarga} />}
           {actual === 'cuenta' && <MiCuenta onNovedades={() => setNovedades(true)} onRecorrido={() => setRecorrido(true)} onIr={ir} />}
         </Suspense>
         </Fallo>
