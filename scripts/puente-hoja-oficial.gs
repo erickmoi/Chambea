@@ -7,7 +7,7 @@
  * Uso: pega este código en script.google.com (con tu cuenta de DoctorSV), deja tu CLAVE,
  * elige la función "instalar" y toca Ejecutar. Acepta los permisos. Listo.
  */
-const HOJA_ID = '1vDbLA6wO57ovyinu1SaVecV7uf7PEbwSUZpfd-Uhdss';
+const HOJA_ID = '1_pYREvrzuIIgYNpOndiCKpn5eMp7LxDuY60KCq18_r4'; // diciembre 2026
 const CHAMBEA_URL = 'https://tocahnikeidppzkyotic.supabase.co/functions/v1/sincronizar';
 const CLAVE = 'PEGAR_AQUI_LA_CLAVE'; // te la paso por el chat; no la compartas
 
