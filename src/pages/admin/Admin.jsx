@@ -1,6 +1,7 @@
 // Administración en una sola pestaña: Panel · Usuarios · Cargar horario · Ajustes generales
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import Icono from '../../components/Icono'
+import AvisoHoja from '../../components/AvisoHoja'
 import { Aviso, Cargando } from '../../components/ui'
 import { Segmentado } from '../../components/turnos'
 import { lazySeguro } from '../../lib/cargaSegura'
@@ -91,6 +92,7 @@ function Panel({ irA, recarga = 0 }) {
 
   return (
     <div className="space-y-4">
+      <AvisoHoja />
       {recordatorios.map((r) => (
         <button key={r.texto} onClick={() => irA('cargar')}
           className="flex w-full items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left text-amber-800 ring-1 ring-amber-200">

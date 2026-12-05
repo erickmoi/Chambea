@@ -1,5 +1,6 @@
 // Inicio ("Hoy"): turno actual o próximo con cuenta regresiva y pausas, lo que te toca responder,
 // accesos rápidos y un vistazo discreto a mañana.
+import AvisoHoja from '../components/AvisoHoja'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icono from '../components/Icono'
 import { Cargando } from '../components/ui'
@@ -104,6 +105,7 @@ export default function Inicio({ cuenta, permutas = true, avisar, onAbrirSolicit
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">{saludo()}, {nombre}</h1>
       </header>
 
+      {['admin', 'superadmin'].includes(cuenta.rol) && <AvisoHoja className="mb-4" />}
       {anuncio && (
         <p role="note" className="mb-4 flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">
           <Icono n="campanaSuena" size={20} className="mt-px shrink-0" /><span><b>Aviso de la administración:</b> {anuncio}</span>
