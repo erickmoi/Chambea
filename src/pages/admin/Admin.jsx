@@ -41,7 +41,7 @@ export default function Admin({ inicial, recarga = 0 }) {
       <div key={sec} className="animar-entrada">
         <Fallo key={sec}>
         <Suspense fallback={<Cargando />}>
-          {sec === 'panel' && <Panel irA={setSec} />}
+          {sec === 'panel' && <Panel irA={setSec} recarga={recarga} />}
           {sec === 'usuarios' && <Usuarios />}
           {sec === 'cargar' && <Importar />}
           {sec === 'ajustes' && <AjustesAdmin avisar={(texto, tipo = 'ok') => setAviso({ texto, tipo })} />}
@@ -53,7 +53,7 @@ export default function Admin({ inicial, recarga = 0 }) {
 }
 
 // ---------------------------------------------------------------- panel
-function Panel({ irA }) {
+function Panel({ irA, recarga = 0 }) {
   const [p, setP] = useState(null)
   const [faltan, setFaltan] = useState(null)
   const [error, setError] = useState('')
