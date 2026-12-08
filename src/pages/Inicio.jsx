@@ -181,7 +181,7 @@ export default function Inicio({ cuenta, permutas = true, avisar, onAbrirSolicit
 
       {sel && !accion && (
         <HojaTurno t={sel} publicado={publicados[sel.id]} onCerrar={cerrarTodo}
-          onBuscar={cuenta.en_permutas === false || !permutas ? undefined : () => setAccion('buscar')} onPublicar={() => setAccion('publicar')}
+          onBuscar={cuenta.en_permutas === false || !permutas || sel.id === principal?.id ? undefined : () => setAccion('buscar')} onPublicar={() => setAccion('publicar')}
           textoCorregir={cuenta.agrega_turnos && sel.manual ? 'Editar o quitar este turno' : undefined}
           onVerSolicitud={(id) => { cerrarTodo(); onAbrirSolicitud(id) }}
           onDeTurno={() => { const f = sel.fecha; cerrarTodo(); setDeTurno(f) }}
@@ -250,12 +250,7 @@ function TurnoPrincipal({ t, enCurso, ahora, cuenta, permutas, onClick }) {
         </p>
       )}
 
-      {/* Solo se puede cambiar con anticipación: si ya está en curso no se ofrece */}
-      {!enCurso && cuenta.en_permutas !== false && permutas && (
-        <button onClick={onClick} className="flex w-full items-center justify-center gap-1.5 border-t border-slate-200 py-3 text-sm font-semibold text-marca-texto hover:bg-slate-50">
-          <Icono n="cambio" size={18} />Cambiar este turno
-        </button>
-      )}
+      {/* Sin botón de cambiar: el turno actual o el más próximo ya está muy cerca para permutarlo */}
     </section>
   )
 }
