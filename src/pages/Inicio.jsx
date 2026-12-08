@@ -1,5 +1,6 @@
 // Inicio ("Hoy"): turno actual o próximo con cuenta regresiva y pausas, lo que te toca responder,
 // accesos rápidos y un vistazo discreto a mañana.
+import ContadorPago from '../components/ContadorPago'
 import AvisoHoja from '../components/AvisoHoja'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icono from '../components/Icono'
@@ -18,7 +19,7 @@ const saludo = () => {
   return h < 12 ? 'Buenos días' : h < 18 ? 'Buenas tardes' : 'Buenas noches'
 }
 
-export default function Inicio({ cuenta, permutas = true, avisar, onAbrirSolicitud, onIr, recarga }) {
+export default function Inicio({ cuenta, permutas = true, salario = false, avisar, onAbrirSolicitud, onIr, recarga }) {
   const [turnos, setTurnos] = useState(null)
   const [sinConexion, setSinConexion] = useState(false)
   const [pend, setPend] = useState(null)
@@ -168,6 +169,7 @@ export default function Inicio({ cuenta, permutas = true, avisar, onAbrirSolicit
 
         {/* ------------------------------------------------ columna 2: pendientes y accesos */}
         <div className="min-w-0 space-y-4">
+          {salario && <ContadorPago personaId={cuenta.persona_id} recarga={recarga} onAbrir={() => onIr('salario')} />}
           {permutas && <Pendientes lista={pend} onAbrir={onAbrirSolicitud} />}
 
           <nav aria-label="Accesos rápidos" className="grid grid-cols-2 gap-2">

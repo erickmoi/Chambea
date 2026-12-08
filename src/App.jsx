@@ -210,7 +210,7 @@ export default function App() {
       <main id="contenido" key={actual} className="animar-entrada">
         <Fallo key={vista}>
         <Suspense fallback={<div className="mx-auto max-w-lg p-6"><Cargando /></div>}>
-          {actual === 'inicio' && <Inicio cuenta={cuenta} permutas={verPermutas} avisar={avisar} onAbrirSolicitud={setSolicitud} onIr={ir} recarga={recarga} />}
+          {actual === 'inicio' && <Inicio cuenta={cuenta} permutas={verPermutas && !oculta.bolsa} salario={verSalario} avisar={avisar} onAbrirSolicitud={setSolicitud} onIr={ir} recarga={recarga} />}
           {actual === 'horario' && <Calendario cuenta={cuenta} permutas={verPermutas} avisar={avisar} onAbrirSolicitud={setSolicitud} verResumen={verResumen} recarga={recarga} />}
           {actual === 'bolsa' && <Bolsa cuenta={cuenta} avisar={avisar} onAbrirSolicitud={setSolicitud} recarga={recarga} pendientes={pendientes} />}
           {actual === 'salario' && <Salario cuenta={cuenta} avisar={avisar} recarga={recarga} />}
