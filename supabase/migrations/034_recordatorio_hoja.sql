@@ -82,18 +82,27 @@ begin
 end $$;
 
 -- Revisión de salud: la hoja también está mal si ya no trae los días de hoy
+-- (búsqueda flexible: no depende de espacios ni saltos de línea; si no la encuentra, sigue sin detener nada)
 do $$
 declare d text; n text;
 begin
   d := pg_get_functiondef('private.revisar_salud'::regproc);
-  n := replace(d,
-    $a$'estado', case when v_a.sync_ultima is null or v_a.sync_ultima < now() - interval '3 hours' then 'aviso' else 'ok' end,
-    'detalle', case when v_a.sync_ultima is null then 'Sin sincronizar'$a$,
+  if position('estado_hoja' in d) > 0 then return; end if;
+  n := regexp_replace(d,
+    $re$'estado',\s*case\s+when\s+v_a\.sync_ultima\s+is\s+null\s+or\s+v_a\.sync_ultima\s*<\s*now\(\)\s*-\s*interval\s+'3 hours'\s+then\s+'aviso'\s+else\s+'ok'\s+end,\s*'detalle',\s*case\s+when\s+v_a\.sync_ultima\s+is\s+null\s+then\s+'Sin sincronizar'$re$,
     $b$'estado', case when v_a.sync_ultima is null or v_a.sync_ultima < now() - interval '3 hours'
                        or (private.estado_hoja() ->> 'vencida')::boolean then 'aviso' else 'ok' end,
     'detalle', case when v_a.sync_ultima is null then 'Sin sincronizar'
                     when (private.estado_hoja() ->> 'vencida')::boolean
                       then 'La hoja solo llega al ' || to_char((private.estado_hoja() ->> 'hasta')::date, 'DD/MM') || ': cambia HOJA_ID del puente'$b$);
-  if n = d then raise exception 'no se pudo ajustar revisar_salud'; end if;
+  if n = d then
+    raise notice 'Revisión de salud sin cambios (no se encontró el bloque de la hoja); el recordatorio funciona igual.';
+    return;
+  end if;
   execute n;
 end $$;
+
+-- Comprobación: debe salir una fila con todo en true
+select position('recordar_hoja' in pg_get_functiondef('private.tareas_hora'::regproc)) > 0 as recordatorio_enganchado,
+       to_regprocedure('public.aviso_hoja()') is not null as aviso_en_app,
+       position('estado_hoja' in pg_get_functiondef('private.revisar_salud'::regproc)) > 0 as salud_revisa_hoja;
