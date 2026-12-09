@@ -1,3 +1,4 @@
+import { plataforma, estaInstalada } from '../lib/instalar'
 import { useEffect, useState } from 'react'
 import { supabase, emailDe, normalizarUsuario, mensajeError } from '../lib/supabase'
 import { telValido, limpiarTel } from '../lib/datos'
@@ -20,7 +21,9 @@ const FONDO = [
 ]
 
 export default function Login() {
-  const [modo, setModo] = useState('entrar') // 'entrar' | 'crear'
+  // El enlace de invitación (?crear=1) abre directo en "Crear cuenta" y muestra cómo instalar
+  const invitado = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('crear')
+  const [modo, setModo] = useState(invitado ? 'crear' : 'entrar') // 'entrar' | 'crear'
   const [usuario, setUsuario] = useState('')
   const [nombre, setNombre] = useState('')
   const [telefono, setTelefono] = useState('')
@@ -110,6 +113,7 @@ export default function Login() {
       </div>
 
       <div className="animar-hoja relative z-10 w-full max-w-sm rounded-3xl bg-superficie p-6 shadow-2xl">
+        {invitado && !estaInstalada() && <PasosInstalar />}
         <div role="tablist" aria-label="Entrar o crear cuenta" className="relative mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
           <span aria-hidden="true" className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-superficie shadow transition-transform duration-300 ${modo === 'crear' ? 'translate-x-full' : ''}`} />
           {['entrar', 'crear'].map((m) => (
@@ -168,6 +172,23 @@ export default function Login() {
           </p>
         </form>
       </div>
+    </div>
+  )
+}
+
+// Para quien llega con el enlace de invitación: cómo dejar Chambea en la pantalla de inicio
+function PasosInstalar() {
+  const p = plataforma()
+  const pasos = p === 'ios'
+    ? ['Abre este enlace en Safari.', 'Toca Compartir (el cuadro con flecha).', 'Elige "Agregar a inicio" y luego "Agregar".']
+    : p === 'android'
+      ? ['Abre este enlace en Chrome.', 'Toca el menú ⋮ arriba a la derecha.', 'Elige "Instalar app" o "Agregar a la pantalla principal".']
+      : ['Crea tu cuenta aquí.', 'Luego abre el mismo enlace en tu celular para instalar Chambea.']
+  return (
+    <div className="mb-4 rounded-2xl bg-marca-claro p-3 text-sm text-slate-800 ring-1 ring-marca/20 animar-entrada">
+      <p className="mb-1 flex items-center gap-2 font-semibold text-marca-texto"><Icono n="celular" size={18} />Bienvenido a Chambea</p>
+      <p className="mb-1.5 text-slate-700">Crea tu cuenta y deja la app en tu pantalla de inicio:</p>
+      <ol className="list-decimal space-y-0.5 pl-5">{pasos.map((x) => <li key={x}>{x}</li>)}</ol>
     </div>
   )
 }

@@ -85,6 +85,9 @@ const UI = {
 }
 const OTROS_PESOS = { bold: { cerrar: XBold } }
 
+// SVG crudo de un ícono (para dibujarlo en canvas, p. ej. la imagen de invitación)
+export const svgIcono = (n) => UI[n]
+
 export default function Icono({ n, size = 20, weight = 'duotone', className = '', style, ...resto }) {
   const svg = (weight !== 'duotone' && OTROS_PESOS[weight]?.[n]) || UI[n]
   if (!svg) return null

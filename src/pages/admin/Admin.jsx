@@ -2,6 +2,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import Icono from '../../components/Icono'
 import AvisoHoja from '../../components/AvisoHoja'
+import { TarjetaInvitar } from './Invitar'
 import { Aviso, Cargando } from '../../components/ui'
 import { Segmentado } from '../../components/turnos'
 import { lazySeguro } from '../../lib/cargaSegura'
@@ -42,7 +43,7 @@ export default function Admin({ inicial, recarga = 0 }) {
       <div key={sec} className="animar-entrada">
         <Fallo key={sec}>
         <Suspense fallback={<Cargando />}>
-          {sec === 'panel' && <Panel irA={setSec} recarga={recarga} />}
+          {sec === 'panel' && <Panel irA={setSec} recarga={recarga} avisar={(texto, tipo = 'ok') => setAviso({ texto, tipo })} />}
           {sec === 'usuarios' && <Usuarios />}
           {sec === 'cargar' && <Importar />}
           {sec === 'ajustes' && <AjustesAdmin avisar={(texto, tipo = 'ok') => setAviso({ texto, tipo })} />}
@@ -54,7 +55,7 @@ export default function Admin({ inicial, recarga = 0 }) {
 }
 
 // ---------------------------------------------------------------- panel
-function Panel({ irA, recarga = 0 }) {
+function Panel({ irA, recarga = 0, avisar }) {
   const [p, setP] = useState(null)
   const [faltan, setFaltan] = useState(null)
   const [error, setError] = useState('')
@@ -93,6 +94,7 @@ function Panel({ irA, recarga = 0 }) {
   return (
     <div className="space-y-4">
       <AvisoHoja />
+      <TarjetaInvitar avisar={avisar} />
       {recordatorios.map((r) => (
         <button key={r.texto} onClick={() => irA('cargar')}
           className="flex w-full items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left text-amber-800 ring-1 ring-amber-200">
