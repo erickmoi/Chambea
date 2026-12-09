@@ -1,4 +1,5 @@
 // Armazón: navegación inferior (celular) o lateral (PC), campanita, enlaces directos y novedades
+import NovedadesHoja from './components/NovedadesHoja'
 import Jalar from './components/Jalar'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth, esAdmin } from './lib/auth'
@@ -247,15 +248,8 @@ export default function App() {
       {recorrido && <Recorrido onCerrar={() => { setRecorrido(false); if (hayNovedades(admin)) setNovedades('nuevas') }} />}
       {verAvisos && <HojaNotificaciones lista={lista} recargar={recargarAvisos} onIr={irA} onCerrar={() => setVerAvisos(false)} />}
       {novedades && (
-        <Hoja titulo="Novedades" icono="novedades" onCerrar={() => { marcarNovedadesVistas(); setNovedades(false) }}>
-          {(novedades === 'nuevas' ? novedadesPendientes(admin) : paraCuenta(NOVEDADES, admin)).map((n) => (
-            <div key={n.version} className="mb-4">
-              <p className="font-semibold text-slate-900">{n.titulo} <span className="mono text-xs text-slate-500">v{n.version}</span></p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">{n.puntos.map((p) => <li key={p}>{p}</li>)}</ul>
-            </div>
-          ))}
-          <button className="btn-primario w-full" onClick={() => { marcarNovedadesVistas(); setNovedades(false) }}>¡Entendido!</button>
-        </Hoja>
+        <NovedadesHoja lista={novedades === 'nuevas' ? novedadesPendientes(admin) : paraCuenta(NOVEDADES, admin)}
+          onCerrar={() => { marcarNovedadesVistas(); setNovedades(false) }} />
       )}
     </div>
   )

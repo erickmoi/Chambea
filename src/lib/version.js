@@ -1,9 +1,21 @@
 // Versión visible en Ajustes y notas de "Novedades" (se muestran una vez por versión)
 // Un punto puede ser texto (para todos) o { texto, admin: true } (solo lo ve la administración).
 // Una versión sin puntos para alguien no se le muestra.
-export const VERSION = '0.8.0'
+export const VERSION = '0.9.0'
 
 export const NOVEDADES = [
+  {
+    version: '0.9.0',
+    titulo: 'Tu día y tu semana, a la mano',
+    portada: true,
+    puntos: [
+      { icono: 'celular', titulo: 'Widget en tu iPhone', texto: 'Tu turno de hoy con comida, cena y descanso en la pantalla de inicio. Actívalo en Cuenta → Mi semana y mi día.' },
+      { icono: 'calendarioOk', titulo: 'Resumen de tu semana', texto: 'El domingo a las 6 p. m. te llega un aviso con tus turnos y horas de la semana que viene. Lo puedes apagar en Cuenta.' },
+      { admin: true, icono: 'cuentaAtras', titulo: 'Cuenta regresiva de pago', texto: 'En Inicio ves cuánto falta para tu siguiente pago: días, horas y minutos. En SP la fecha es estimada.' },
+      { admin: true, icono: 'dinero', titulo: '¡Hoy es día de pago!', texto: 'Un aviso a las 7 a. m. cada día de pago, para que no se te pase.' },
+      { icono: 'cohete', titulo: 'Se siente mejor', texto: 'Nuevas animaciones al tocar y en las listas. Y ahora puedes jalar hacia abajo para actualizar.' },
+    ],
+  },
   {
     version: '0.7.0',
     titulo: 'Avisos más seguros',
@@ -147,8 +159,9 @@ const mayor = (a, b) => {
 }
 // Solo las versiones que esta persona todavía no ha visto
 // Filtra los puntos solo para administración
+const textoPunto = (p) => (typeof p === 'string' ? p : p.texto)
 export const paraCuenta = (lista, admin = false) => lista
-  .map((n) => ({ ...n, puntos: n.puntos.filter((p) => admin || typeof p === 'string' || !p.admin).map((p) => (typeof p === 'string' ? p : p.texto)) }))
+  .map((n) => ({ ...n, puntos: n.puntos.filter((p) => admin || typeof p === 'string' || !p.admin).map((p) => (typeof p === 'string' || !p.titulo ? textoPunto(p) : p)) }))
   .filter((n) => n.puntos.length > 0)
 export const novedadesPendientes = (admin = false) => {
   const vista = leerVista()
