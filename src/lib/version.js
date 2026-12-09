@@ -9,8 +9,7 @@ export const NOVEDADES = [
     titulo: 'Tu día y tu semana, a la mano',
     portada: true,
     puntos: [
-      { icono: 'celular', titulo: 'Widget en tu iPhone', texto: 'Tu turno, comida y descanso de hoy en la pantalla de inicio. En Cuenta.' },
-      { icono: 'calendarioOk', titulo: 'Resumen semanal', texto: 'Domingo 6 p. m.: tus turnos y horas de la semana que viene.' },
+      { icono: 'calendarioOk', titulo: 'Resumen semanal', texto: 'Domingo 6 p. m.: tus turnos y horas de la semana que viene. Lo apagas en Cuenta.' },
       { admin: true, icono: 'cuentaAtras', titulo: 'Cuenta regresiva de pago', texto: 'Días, horas y minutos para tu siguiente pago, en Inicio.' },
       { admin: true, icono: 'dinero', titulo: '¡Hoy es día de pago!', texto: 'Aviso a las 7 a. m. cada día de pago.' },
       { icono: 'cohete', titulo: 'Más fluida', texto: 'Animaciones nuevas y jala hacia abajo para actualizar.' },
