@@ -24,7 +24,8 @@ const leer = (k, d) => { try { return localStorage.getItem(k) || d } catch { ret
 const guardar = (k, v) => { try { localStorage.setItem(k, v) } catch { /* sin almacenamiento */ } }
 
 export default function Calendario({ cuenta, permutas = true, avisar, onAbrirSolicitud, verResumen = false, recarga = 0 }) {
-  const [vista, setVista] = useState(() => leer('chambea.vista', 'agenda'))
+  // Desde 0.9.0 todos empiezan en Mes; luego se recuerda la última vista elegida
+  const [vista, setVista] = useState(() => leer('chambea.vista.v2', 'mes'))
   const [cursor, setCursor] = useState(hoy)
   const [filtro, setFiltro] = useState(() => leer('chambea.filtro', 'todo'))
   const [datos, setDatos] = useState(null)
@@ -46,7 +47,7 @@ export default function Calendario({ cuenta, permutas = true, avisar, onAbrirSol
   const [detalle, setDetalle] = useState(detalleMes)
   const refResumen = useRef(null)
 
-  useEffect(() => guardar('chambea.vista', vista), [vista])
+  useEffect(() => guardar('chambea.vista.v2', vista), [vista])
   useEffect(() => guardar('chambea.filtro', filtro), [filtro])
 
   // Rango a pedir: la cuadrícula del mes completo + la semana del cursor
