@@ -1,4 +1,5 @@
 // Cuenta y ajustes personales (solo para quien los cambia). Los ajustes generales del admin están en Admin → Ajustes.
+import WidgetDia from '../components/WidgetDia'
 import { CATEGORIAS, unirConfig, dinero } from '../lib/salario'
 import { sonidoActivo, guardarSonido, sonar } from '../lib/sonido'
 import { useCallback, useEffect, useState } from 'react'
@@ -73,6 +74,7 @@ export default function MiCuenta({ onNovedades, onRecorrido, onIr }) {
         <Apariencia />
         <MiHorario />
         <Notificaciones avisar={(texto, tipo = 'ok') => setAviso({ texto, tipo })} />
+        <WidgetDia avisar={(texto, tipo = 'ok') => setAviso({ texto, tipo })} />
         <AvisosPersonales cuenta={cuenta} recargar={recargarCuenta} avisar={(texto, tipo = 'ok') => setAviso({ texto, tipo })} />
         <WhatsApp cuenta={cuenta} recargar={recargarCuenta} avisar={(texto, tipo = 'ok') => setAviso({ texto, tipo })} />
         <Instalar />

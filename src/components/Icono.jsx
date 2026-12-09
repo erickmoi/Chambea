@@ -31,6 +31,7 @@ import I_mes from '@phosphor-icons/core/duotone/calendar-dots-duotone.svg?raw'
 import I_anterior from '@phosphor-icons/core/duotone/caret-left-duotone.svg?raw'
 import I_siguiente from '@phosphor-icons/core/duotone/caret-right-duotone.svg?raw'
 import I_abajo from '@phosphor-icons/core/duotone/caret-down-duotone.svg?raw'
+import I_copiar from '@phosphor-icons/core/duotone/copy-duotone.svg?raw'
 import I_whatsapp from '@phosphor-icons/core/duotone/whatsapp-logo-duotone.svg?raw'
 import I_descargar from '@phosphor-icons/core/duotone/download-simple-duotone.svg?raw'
 import I_mas from '@phosphor-icons/core/duotone/plus-duotone.svg?raw'
@@ -79,7 +80,7 @@ const UI = {
   usuarios: Users, calendario: CalendarBlank, cambio: ArrowsLeftRight, enlace: Link, info: Info,
   ver: Eye, ocultar: EyeSlash, salir: SignOut, llave: Key, inicio: House, admin: Gear, cuenta: UserCircle,
   espera: Hourglass, check: Check,
-  abajo: I_abajo, lista: I_lista, semana: I_semana, mes: I_mes, anterior: I_anterior, siguiente: I_siguiente, whatsapp: I_whatsapp, descargar: I_descargar, mas: I_mas, sol: I_sol, luna: I_luna, pc: I_pc, novedades: I_novedades, proponer: I_proponer, hola: I_hola, cancelar: I_cancelar, buscar: I_buscar, trato: I_trato, historial: I_historial, filtro: I_filtro, compartir: I_compartir, sinRed: I_sinRed, recargar: I_recargar, ceder: I_ceder, cobertura: I_cobertura, celular: I_celular, dado: DiceFive, seguridad: ShieldCheck, notificaciones: Bell, prohibido: Prohibit, tarde: I_tarde, manana: I_manana,
+  abajo: I_abajo, copiar: I_copiar, lista: I_lista, semana: I_semana, mes: I_mes, anterior: I_anterior, siguiente: I_siguiente, whatsapp: I_whatsapp, descargar: I_descargar, mas: I_mas, sol: I_sol, luna: I_luna, pc: I_pc, novedades: I_novedades, proponer: I_proponer, hola: I_hola, cancelar: I_cancelar, buscar: I_buscar, trato: I_trato, historial: I_historial, filtro: I_filtro, compartir: I_compartir, sinRed: I_sinRed, recargar: I_recargar, ceder: I_ceder, cobertura: I_cobertura, celular: I_celular, dado: DiceFive, seguridad: ShieldCheck, notificaciones: Bell, prohibido: Prohibit, tarde: I_tarde, manana: I_manana,
   auriculares: I_auriculares, comida: I_comida, cafe: I_cafe, reloj: I_reloj, equipo: I_equipo, grafica: I_grafica, salario: I_salario, calculadora: I_calculadora, dinero: I_dinero, alarma: I_alarma, huella: I_huella, letra: I_letra, vibrar: I_vibrar, cama: I_cama, repetir: I_repetir, calendarioOk: I_calendarioOk, cuentaAtras: I_cuentaAtras, bandeja: I_bandeja, cohete: I_cohete, campanaSuena: I_campanaSuena,
 }
 const OTROS_PESOS = { bold: { cerrar: XBold } }

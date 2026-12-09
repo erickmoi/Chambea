@@ -291,7 +291,7 @@ function EtiquetaDia({ iso, onClick }) {
 // ---------------------------------------------------------------- Agenda (los días libres ocupan una línea fina)
 function Agenda({ semana, porDia, publicados, onTurno, onDeTurno, pausas }) {
   return (
-    <div className="space-y-1.5">
+    <div className="escalonado space-y-1.5">
       {rangoDias(semana, sumarDias(semana, 6)).map((d) => (
         porDia[d]?.length ? (
           <div key={d} className="grid grid-cols-[3rem_1fr] gap-2 py-1">

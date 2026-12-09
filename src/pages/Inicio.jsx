@@ -138,7 +138,7 @@ export default function Inicio({ cuenta, permutas = true, salario = false, avisa
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.15fr_1fr] md:items-start">
         {/* ------------------------------------------------ columna 1: turno */}
-        <div className="min-w-0 space-y-3">
+        <div className="escalonado min-w-0 space-y-3">
           {!turnos && !error && <div className="esqueleto h-56" />}
           {turnos && (principal
             ? <TurnoPrincipal t={principal} enCurso={!!actual} ahora={ahora} cuenta={cuenta} permutas={permutas} onClick={() => abrir(principal)} />
@@ -168,7 +168,7 @@ export default function Inicio({ cuenta, permutas = true, salario = false, avisa
         </div>
 
         {/* ------------------------------------------------ columna 2: pendientes y accesos */}
-        <div className="min-w-0 space-y-4">
+        <div className="escalonado min-w-0 space-y-4">
           {salario && <ContadorPago personaId={cuenta.persona_id} recarga={recarga} onAbrir={() => onIr('salario')} />}
           {permutas && <Pendientes lista={pend} onAbrir={onAbrirSolicitud} />}
 

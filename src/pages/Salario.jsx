@@ -109,7 +109,7 @@ export default function Salario({ cuenta, avisar, recarga = 0 }) {
             </div>
           )}
           <Resumen key={tipoVisible + anio} pagos={lista} todos={todos} tipo={tipoVisible} anio={anio} onVer={setAbierto} />
-          <section className="space-y-2" aria-label="Pagos">
+          <section className="escalonado space-y-2" aria-label="Pagos">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{tipoVisible === 'sp' ? 'Pagos de Servicios Profesionales (mensuales)' : 'Pagos de planilla (quincenales)'}</h2>
             {[...lista].reverse().map((p, i, arr) => {
               const mes = p.fechaPago.slice(0, 7)

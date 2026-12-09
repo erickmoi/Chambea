@@ -7,10 +7,12 @@ import { AuthProvider } from './lib/auth.jsx'
 import { temaInicial } from './lib/tema'
 import { escucharInstalacion } from './lib/instalar'
 import { aplicarLogo, logoGuardado } from './lib/logo'
+import { activarPulsoToque } from './lib/movimiento'
 
 temaInicial()
 aplicarLogo(logoGuardado())
 escucharInstalacion()
+activarPulsoToque()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
