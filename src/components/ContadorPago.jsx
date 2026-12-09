@@ -72,8 +72,8 @@ export default function ContadorPago({ personaId, recarga = 0, onAbrir }) {
   return (
     <section aria-label="Siguiente pago" className={`overflow-hidden rounded-2xl ring-1 ${esHoy ? 'bg-amber-50 ring-amber-200' : 'bg-superficie ring-slate-200'}`}>
       <div className="flex items-center gap-2.5 px-3 py-2.5">
-        <button onClick={onAbrir} className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-          aria-label={`Siguiente pago de ${NOMBRE[sig.tipo]}: ${esHoy ? 'hoy' : `en ${faltan} días`}, ${fechaCorta(sig.fechaPago)}. Abrir Salario`}>
+        <button onClick={onAbrir} disabled={!onAbrir} className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default"
+          aria-label={`Siguiente pago de ${NOMBRE[sig.tipo]}: ${esHoy ? 'hoy' : `en ${faltan} días`}, ${fechaCorta(sig.fechaPago)}${onAbrir ? '. Abrir Salario' : ''}`}>
           {/* Anillo: se llena conforme se acerca el pago */}
           <span className="relative h-11 w-11 shrink-0">
             <svg viewBox="0 0 44 44" className="h-11 w-11 -rotate-90">

@@ -169,7 +169,7 @@ export default function Inicio({ cuenta, permutas = true, salario = false, avisa
 
         {/* ------------------------------------------------ columna 2: pendientes y accesos */}
         <div className="escalonado min-w-0 space-y-4">
-          {salario && <ContadorPago personaId={cuenta.persona_id} recarga={recarga} onAbrir={() => onIr('salario')} />}
+          <ContadorPago personaId={cuenta.persona_id} recarga={recarga} onAbrir={salario ? () => onIr('salario') : undefined} />
           {permutas && <Pendientes lista={pend} onAbrir={onAbrirSolicitud} />}
 
           <nav aria-label="Accesos rápidos" className={`grid gap-2 ${permutas ? "grid-cols-4" : "grid-cols-3"}`}>
