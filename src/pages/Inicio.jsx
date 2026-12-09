@@ -172,7 +172,7 @@ export default function Inicio({ cuenta, permutas = true, salario = false, avisa
           {salario && <ContadorPago personaId={cuenta.persona_id} recarga={recarga} onAbrir={() => onIr('salario')} />}
           {permutas && <Pendientes lista={pend} onAbrir={onAbrirSolicitud} />}
 
-          <nav aria-label="Accesos rápidos" className="grid grid-cols-2 gap-2">
+          <nav aria-label="Accesos rápidos" className={`grid gap-2 ${permutas ? "grid-cols-4" : "grid-cols-3"}`}>
             <Acceso icono="equipo" texto="¿Quién está hoy?" onClick={() => setDeTurno(hoy())} />
             {permutas && <Acceso icono="cambio" texto="Permutas" onClick={() => onIr('bolsa')} />}
             <Acceso icono="calendario" texto="Mi horario" onClick={() => onIr('horario')} />
@@ -344,9 +344,9 @@ function Pendientes({ lista, onAbrir }) {
 
 function Acceso({ icono, texto, onClick }) {
   return (
-    <button onClick={onClick} className="flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl bg-superficie p-3 text-left ring-1 ring-slate-200 transition active:scale-[0.97] hover:ring-slate-300">
-      <Icono n={icono} size={26} className="text-marca-texto" />
-      <span className="text-sm font-semibold leading-tight text-slate-900">{texto}</span>
+    <button onClick={onClick} className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-superficie px-1.5 py-2.5 text-center ring-1 ring-slate-200 hover:ring-slate-300">
+      <Icono n={icono} size={22} className="text-marca-texto" />
+      <span className="text-xs font-semibold leading-tight text-slate-900">{texto}</span>
     </button>
   )
 }
