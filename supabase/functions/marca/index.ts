@@ -10,7 +10,7 @@ async function logoActual(): Promise<string> {
   try {
     const url = `${Deno.env.get('SUPABASE_URL')}/rest/v1/ajustes?id=eq.1&select=logo`
     const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    const r = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+    const r = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}`, 'Accept-Profile': 'chambea' } })
     const [fila] = await r.json()
     return LOGOS.includes(fila?.logo) ? fila.logo : 'A'
   } catch {

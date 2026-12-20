@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-  { auth: { persistSession: true, autoRefreshToken: true } },
+  { auth: { persistSession: true, autoRefreshToken: true }, db: { schema: 'chambea' } }, // proyecto compartido Starfield Projects
 )
 
 const DOMINIO = import.meta.env.VITE_EMAIL_DOMAIN || 'chambea.internal'

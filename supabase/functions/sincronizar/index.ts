@@ -222,7 +222,7 @@ Deno.serve(async (req) => {
   const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
   const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/sincronizar_hoja`, {
     method: 'POST',
-    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Content-Profile': 'chambea' },
     body: JSON.stringify({ p_token: cuerpo.token ?? '', p_secciones: secciones }),
   })
   const res = await r.json()

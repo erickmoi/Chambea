@@ -16,7 +16,7 @@ function llaveSecreta(): string {
   if (nuevas) { try { const k = JSON.parse(nuevas)?.default; if (k) return k } catch { /* antigua */ } }
   return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 }
-const admin = createClient(Deno.env.get('SUPABASE_URL')!, llaveSecreta(), { auth: { persistSession: false, autoRefreshToken: false } })
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, llaveSecreta(), { auth: { persistSession: false, autoRefreshToken: false }, db: { schema: 'chambea' } })
 
 let cfg: { vapid_public: string; vapid_private: string; notif_token: string } | null = null
 async function config() {

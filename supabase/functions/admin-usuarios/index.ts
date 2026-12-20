@@ -22,6 +22,7 @@ function llaveSecreta(): string {
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, llaveSecreta(), {
   auth: { persistSession: false, autoRefreshToken: false },
+  db: { schema: 'chambea' },
 })
 const PIN_RE = /^\d{6}$/
 

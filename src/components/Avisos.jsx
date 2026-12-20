@@ -20,7 +20,7 @@ export function useAvisos(activo, alNuevo) {
     if (!activo) return
     // Tiempo real: cuando llega un aviso nuevo se actualiza al instante (y cada 2 min por si acaso)
     const canal = supabase.channel('mis-avisos')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notificaciones' }, () => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'chambea', table: 'notificaciones' }, () => {
         if (document.visibilityState === 'visible') sonar()
         cargar()
         alNuevo?.current?.()

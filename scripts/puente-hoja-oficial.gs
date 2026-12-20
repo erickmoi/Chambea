@@ -8,7 +8,7 @@
  * elige la función "instalar" y toca Ejecutar. Acepta los permisos. Listo.
  */
 const HOJA_ID = '1_pYREvrzuIIgYNpOndiCKpn5eMp7LxDuY60KCq18_r4'; // diciembre 2026
-const CHAMBEA_URL = 'https://tocahnikeidppzkyotic.supabase.co/functions/v1/sincronizar';
+const CHAMBEA_URL = 'https://yqjuqzmgzydfdaygafgq.supabase.co/functions/v1/sincronizar';
 const CLAVE = 'PEGAR_AQUI_LA_CLAVE'; // te la paso por el chat; no la compartas
 
 const CADA_MINUTOS = 10; // 1, 5, 10, 15 o 30
