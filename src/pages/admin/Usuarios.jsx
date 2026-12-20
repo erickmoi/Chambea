@@ -171,7 +171,7 @@ function DetalleUsuario({ u, yo, libres, avisar, onCerrar, alListo }) {
     if (!(await confirmar({ titulo: 'Cambiar PIN', texto: `El PIN de ${u.nombre} será ${pin}.`, boton: 'Cambiar PIN' }))) return
     setEnviando(true)
     try {
-      await invocar('admin-usuarios', { accion: 'restablecer_pin', usuario_id: u.id, pin })
+      await invocar('chambea-admin-usuarios', { accion: 'restablecer_pin', usuario_id: u.id, pin })
       setPinListo(true)
     } catch (e) {
       avisar(mensajeError(e), 'error')

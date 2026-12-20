@@ -61,7 +61,7 @@ export async function desactivarPush() {
 
 // Manda un aviso de prueba a este mismo dispositivo
 export async function probarPush() {
-  const { error } = await supabase.functions.invoke('push', { body: { accion: 'prueba' } })
+  const { error } = await supabase.functions.invoke('chambea-push', { body: { accion: 'prueba' } })
   if (error) throw new Error('No se pudo enviar la prueba.')
 }
 
