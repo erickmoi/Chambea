@@ -110,7 +110,12 @@ export function contextoFechas(data, ...nombres) {
     if (!anio) { const a = /\b(20\d{2})\b/.exec(t); if (a) anio = Number(a[1]) }
     if (mes && anio) break
   }
-  return { mes, anio: anio || new Date().getFullYear() }
+  if (!anio) {
+    // Sin año escrito: el más cercano a hoy (en diciembre, "enero" es del año que viene; en enero, "diciembre" del anterior)
+    const hoy = new Date(), a = hoy.getFullYear(), m = hoy.getMonth() + 1
+    anio = !mes ? a : mes - m > 6 ? a - 1 : m - mes > 6 ? a + 1 : a
+  }
+  return { mes, anio }
 }
 
 // Devuelve { iso } para fechas completas o { dia } si la celda solo trae el número de día
