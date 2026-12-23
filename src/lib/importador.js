@@ -130,6 +130,8 @@ function leerFecha(v, ctx) {
   if (!t || leerHorario(t)) return null
   let m = /^(?:[A-Z]+\.?\s*)?(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/.exec(t) // 01/02/2026 · LUN 01-02-26
   if (m) { const a = Number(m[3]) < 100 ? 2000 + Number(m[3]) : Number(m[3]); const iso = isoDe(a, Number(m[2]), Number(m[1])); return iso ? { iso } : null }
+  m = /^(?:[A-Z]+\.?,?\s*)?([A-Z]{3,10})\.?,?\s*(\d{1,2}),?\s*(?:DE\s*)?(\d{4})?$/.exec(t) // VIERNES, ENERO 01, 2027 · viernes,enero01,2027
+  if (m && RE_MES.test(m[1])) { const iso = isoDe(m[3] ? +m[3] : ctx.anio, numMes(m[1]), +m[2]); return iso ? { iso } : null }
   m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t)
   if (m) { const iso = isoDe(+m[1], +m[2], +m[3]); return iso ? { iso } : null }
   m = /^(?:[A-Z]+\.?,?\s*)?(\d{1,2})\s*(?:DE\s*)?([A-Z]{3,10})\.?(?:\s*(?:DE\s*|DEL\s*)?(\d{4}))?$/.exec(t) // 2 de febrero (de 2026) · LUNES 2 FEB
@@ -183,14 +185,23 @@ function leerPlanilla(data, ctx) {
   const filaFechas = data.findIndex((f) => columnasDeFechas(f, 2, ctx).length >= 7)
   if (filaFechas < 0) throw sinFechas(data, 'planilla', ctx)
   const dias = columnasDeFechas(data[filaFechas], 2, ctx)
-  const simple = dias[0].col === 2
+  // Formato simple (una fila por persona, sin filas de comida/descanso): sin columna de área,
+  // o con área pero la fila de abajo ya es otra persona (ej. hoja de enero 2027)
+  const personas = []
+  for (let i = filaFechas + 1; i < data.length; i++) {
+    const n = texto(data[i][1]), ar = normalizar(data[i][2])
+    if (n && !leerHorario(n) && ar && !leerHorario(ar)) personas.push(i)
+  }
+  const seguidas = personas.filter((i, k) => personas[k + 1] === i + 1).length
+  const unaFila = personas.length > 3 && seguidas / personas.length > 0.5
+  const simple = dias[0].col === 2 || unaFila
   const turnos = []
   const raros = []
   for (let i = filaFechas + 1; i < data.length; i++) {
     const f = data[i]
     const nombre = texto(f[1])
     if (!nombre || leerHorario(nombre)) continue
-    const area = simple ? 'TRIAJE' : normalizar(f[2])
+    const area = dias[0].col === 2 ? 'TRIAJE' : normalizar(f[2])
     if (!area || leerHorario(area)) continue
     const supervisor = /SUPERVISOR/.test(area)
     for (const { col, fecha } of dias) {
@@ -201,7 +212,7 @@ function leerPlanilla(data, ctx) {
       }
       if (simple) {
         // Sin notas: la función (supervisor) la decide la base según la persona
-        turnos.push(conObs(armarTurno(nombre, fecha, horario, 'triaje', false), null, null, f[col]))
+        turnos.push(conObs(armarTurno(nombre, fecha, horario, supervisor ? 'supervisor' : 'triaje', supervisor), null, null, f[col]))
         continue
       }
       const notas = `${texto(data[i + 1]?.[col])} ${texto(data[i + 2]?.[col])}`

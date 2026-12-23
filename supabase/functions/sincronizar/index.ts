@@ -7,7 +7,7 @@ const ZONA = '-06:00' // El Salvador: UTC-6 todo el año (sin horario de verano)
 const RE_TURNO = /(\d{1,2}):(\d{2})\s*(am|pm)\s*-\s*(\d{1,2}):(\d{2})\s*(am|pm)/i
 const RE_REFERENCIAS = /REFERENCIAS|RERERENCIAS/i
 // Textos que se sabe que NO son turno (no se avisan como "no reconocidos")
-const RE_SIN_TURNO = /^(libre|vacaci[oó]n|permiso.*|incapacidad.*|-|)$/i
+const RE_SIN_TURNO = /^(libre|vacaci[oó]n(es)?|permiso.*|incapacidad.*|-|)$/i
 const ETIQUETAS_SP = new Set(['COMIDA', 'DESCANSO', 'TURNO NOCTURNO', 'TOTAL', 'MEDICO / FECHA'])
 
 const texto = (v: any) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim())
@@ -83,39 +83,125 @@ function armarTurno(nombre: any, fecha: any, horario: any, funcion: any, supervi
   }
 }
 
+// Copiado de src/lib/importador.js (mismo lector que la app)
+// ---------------------------------------------------------------- fechas
+// Las hojas viejas traen la fecha de muchas formas: celda de fecha, número de Excel sin formato,
+// texto "01/02/2026" o "2 de febrero", o solo el día ("1", "LUN 1") con el mes en el título o en el nombre.
+const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE']
+const RE_MES = /\b(ENE(?:RO)?|FEB(?:RERO)?|MAR(?:ZO)?|ABR(?:IL)?|MAY(?:O)?|JUN(?:IO)?|JUL(?:IO)?|AGO(?:STO)?|SEP(?:T(?:IEMBRE)?)?|SET(?:IEMBRE)?|OCT(?:UBRE)?|NOV(?:IEMBRE)?|DIC(?:IEMBRE)?)\b/
+const RE_MES_LARGO = new RegExp(`\\b(${MESES.join('|')}|SETIEMBRE)\\b`)
+const numMes = (t) => { const k = t.slice(0, 3) === 'SET' ? 'SEP' : t.slice(0, 3); return MESES.findIndex((m) => m.startsWith(k)) + 1 }
+const isoDe = (a, m, d) => {
+  const f = new Date(Date.UTC(a, m - 1, d))
+  return f.getUTCMonth() === m - 1 && f.getUTCDate() === d ? isoFecha(f) : null
+}
+
+// Mes y año que aparecen en el nombre de la hoja/archivo o en las primeras filas (títulos)
+function contextoFechas(data, ...nombres) {
+  // En nombres se aceptan abreviaturas (feb, abr…); en las celdas solo el nombre completo,
+  // porque "MAR 3" o "MIE 4" son días de la semana, no meses
+  const limpio = (t) => normalizar(t).replace(/[_\-.]+/g, ' ')
+  const textos = [...nombres.map((n) => [limpio(n), RE_MES]), ...data.slice(0, 12).flat().filter((v) => typeof v === 'string').map((t) => [limpio(t), RE_MES_LARGO])]
+  let mes = null, anio = null
+  for (const [t, re] of textos) {
+    if (!mes) { const m = re.exec(t); if (m) mes = numMes(m[1]) }
+    if (!anio) { const a = /\b(20\d{2})\b/.exec(t); if (a) anio = Number(a[1]) }
+    if (mes && anio) break
+  }
+  if (!anio) {
+    // Sin año escrito: el más cercano a hoy (en diciembre, "enero" es del año que viene; en enero, "diciembre" del anterior)
+    const hoy = new Date(), a = hoy.getFullYear(), m = hoy.getMonth() + 1
+    anio = !mes ? a : mes - m > 6 ? a - 1 : m - mes > 6 ? a + 1 : a
+  }
+  return { mes, anio }
+}
+
+// Devuelve { iso } para fechas completas o { dia } si la celda solo trae el número de día
+function leerFecha(v, ctx) {
+  if (esFecha(v)) return { iso: isoFecha(v) }
+  if (typeof v === 'number') {
+    if (v > 20000 && v < 80000 && Number.isInteger(v)) return { iso: isoFecha(new Date(Date.UTC(1899, 11, 30) + v * 86400000)) }
+    if (Number.isInteger(v) && v >= 1 && v <= 31) return { dia: v }
+    return null
+  }
+  const t = normalizar(v)
+  if (!t || leerHorario(t)) return null
+  let m = /^(?:[A-Z]+\.?\s*)?(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/.exec(t) // 01/02/2026 · LUN 01-02-26
+  if (m) { const a = Number(m[3]) < 100 ? 2000 + Number(m[3]) : Number(m[3]); const iso = isoDe(a, Number(m[2]), Number(m[1])); return iso ? { iso } : null }
+  m = /^(?:[A-Z]+\.?,?\s*)?([A-Z]{3,10})\.?,?\s*(\d{1,2}),?\s*(?:DE\s*)?(\d{4})?$/.exec(t) // VIERNES, ENERO 01, 2027 · viernes,enero01,2027
+  if (m && RE_MES.test(m[1])) { const iso = isoDe(m[3] ? +m[3] : ctx.anio, numMes(m[1]), +m[2]); return iso ? { iso } : null }
+  m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t)
+  if (m) { const iso = isoDe(+m[1], +m[2], +m[3]); return iso ? { iso } : null }
+  m = /^(?:[A-Z]+\.?,?\s*)?(\d{1,2})\s*(?:DE\s*)?([A-Z]{3,10})\.?(?:\s*(?:DE\s*|DEL\s*)?(\d{4}))?$/.exec(t) // 2 de febrero (de 2026) · LUNES 2 FEB
+  if (m && RE_MES.test(m[2])) { const iso = isoDe(m[3] ? +m[3] : ctx.anio, numMes(m[2]), +m[1]); return iso ? { iso } : null }
+  m = /^(?:(?:LUN|MAR|MIE|JUE|VIE|SAB|DOM)[A-Z]*\.?\s*)?(\d{1,2})$/.exec(t) // 1 · LUNES 1 · L 1
+  if (m && +m[1] >= 1 && +m[1] <= 31) return { dia: +m[1] }
+  m = /^(\d{1,2})\s*(?:LUN|MAR|MIE|JUE|VIE|SAB|DOM)[A-Z]*$/.exec(t) // 1 LUNES
+  if (m && +m[1] >= 1 && +m[1] <= 31) return { dia: +m[1] }
+  return null
+}
+
 // Primera racha de columnas con fechas consecutivas (ignora columnas sueltas de otros meses)
-function columnasDeFechas(fila: any[], desdeCol: number) {
-  const cols: any[] = []
+function columnasDeFechas(fila, desdeCol, ctx = { mes: null, anio: new Date().getFullYear() }) {
+  const cols = []
+  let mes = ctx.mes, anio = ctx.anio, ultimoDia = 0
   for (let c = desdeCol; c < fila.length; c++) {
-    const v = fila[c]
-    if (!esFecha(v)) {
+    const f = leerFecha(fila[c], ctx)
+    let iso = f?.iso || null
+    if (f?.dia != null) {
+      if (!mes) { if (cols.length) break; continue } // solo el día y no se sabe el mes
+      if (cols.length && f.dia < ultimoDia) { mes += 1; if (mes > 12) { mes = 1; anio += 1 } } // pasa al mes siguiente
+      iso = isoDe(anio, mes, f.dia)
+      ultimoDia = f.dia
+    }
+    if (!iso) {
       if (cols.length) break
       continue
     }
-    const iso = isoFecha(v)
-    if (cols.length && iso !== sumarDia(cols[cols.length - 1].fecha)) break
+    if (cols.length && iso !== sumarDia(cols[cols.length - 1].fecha)) {
+      if (cols.length >= 7) break
+      cols.length = 0; ultimoDia = f?.dia ?? 0; mes = ctx.mes; anio = ctx.anio // la racha anterior era corta: empezar de nuevo
+      if (f?.dia != null) iso = isoDe(anio, mes, f.dia)
+      if (!iso) continue
+    }
     cols.push({ col: c, fecha: iso })
   }
   return cols
 }
 
+// Mensaje útil cuando no se encuentra la fila de fechas
+function sinFechas(data, hoja, ctx) {
+  const muestra = data.slice(0, 8).map((f) => f.slice(0, 8).map((v) => (esFecha(v) ? isoFecha(v) : texto(v))).filter(Boolean).slice(0, 5).join(' | ')).filter(Boolean).slice(0, 4)
+  const sinMes = !ctx.mes ? ' Si la fila solo trae el número de día, escribe el mes en el nombre de la hoja o del archivo (por ejemplo «Planilla febrero 2026»).' : ''
+  return new Error(`No encontré la fila de fechas en la hoja de ${hoja}.${sinMes} Primeras filas: ${muestra.join(' · ') || '(vacías)'}`)
+}
+
 // ---------------------------------------------------------------- PLANILLA
 // Formato completo: bloques de 3 filas (turno · nota 1 · nota 2), nombre en B y AREA en C.
 // Formato simple (hoja de incidencias): GRUPOS | NOMBRE | fechas…, una fila por persona y sin notas.
-function leerPlanilla(data: any[][]) {
-  const filaFechas = data.findIndex((f) => columnasDeFechas(f, 2).length >= 7)
-  if (filaFechas < 0) throw new Error('No encontré la fila de fechas en la hoja de planilla.')
-  const dias = columnasDeFechas(data[filaFechas], 2)
-  const simple = dias[0].col === 2
-  const turnos: any[] = []
-  const raros: any[] = []
+function leerPlanilla(data, ctx) {
+  const filaFechas = data.findIndex((f) => columnasDeFechas(f, 2, ctx).length >= 7)
+  if (filaFechas < 0) throw sinFechas(data, 'planilla', ctx)
+  const dias = columnasDeFechas(data[filaFechas], 2, ctx)
+  // Formato simple (una fila por persona, sin filas de comida/descanso): sin columna de área,
+  // o con área pero la fila de abajo ya es otra persona (ej. hoja de enero 2027)
+  const personas = []
+  for (let i = filaFechas + 1; i < data.length; i++) {
+    const n = texto(data[i][1]), ar = normalizar(data[i][2])
+    if (n && !leerHorario(n) && ar && !leerHorario(ar)) personas.push(i)
+  }
+  const seguidas = personas.filter((i, k) => personas[k + 1] === i + 1).length
+  const unaFila = personas.length > 3 && seguidas / personas.length > 0.5
+  const simple = dias[0].col === 2 || unaFila
+  const turnos = []
+  const raros = []
   for (let i = filaFechas + 1; i < data.length; i++) {
     const f = data[i]
     const nombre = texto(f[1])
     if (!nombre || leerHorario(nombre)) continue
-    const area = simple ? 'TRIAJE' : normalizar(f[2])
+    const area = dias[0].col === 2 ? 'TRIAJE' : normalizar(f[2])
     if (!area || leerHorario(area)) continue
-    const supervisor = area === 'SUPERVISOR'
+    const supervisor = /SUPERVISOR/.test(area)
     for (const { col, fecha } of dias) {
       const horario = leerHorario(f[col])
       if (!horario) {
@@ -124,7 +210,7 @@ function leerPlanilla(data: any[][]) {
       }
       if (simple) {
         // Sin notas: la función (supervisor) la decide la base según la persona
-        turnos.push(conObs(armarTurno(nombre, fecha, horario, 'triaje', false), null, null, f[col]))
+        turnos.push(conObs(armarTurno(nombre, fecha, horario, supervisor ? 'supervisor' : 'triaje', supervisor), null, null, f[col]))
         continue
       }
       const notas = `${texto(data[i + 1]?.[col])} ${texto(data[i + 2]?.[col])}`
@@ -138,10 +224,10 @@ function leerPlanilla(data: any[][]) {
 
 // ---------------------------------------------------------------- SP
 // Por persona: fila diurna (+COMIDA, DESCANSO) y opcional TURNO NOCTURNO (+COMIDA, DESCANSO).
-function leerSP(data: any[][]) {
-  const filaFechas = data.findIndex((f) => columnasDeFechas(f, 1).length >= 7)
+function leerSP(data: any[][], ctx: any) {
+  const filaFechas = data.findIndex((f) => columnasDeFechas(f, 1, ctx).length >= 7)
   if (filaFechas < 0) throw new Error('No encontré la fila de fechas en la hoja de SP.')
-  const dias = columnasDeFechas(data[filaFechas], 1)
+  const dias = columnasDeFechas(data[filaFechas], 1, ctx)
   const turnos: any[] = []
   const raros: any[] = []
   const etiqueta = (i: number) => normalizar(data[i]?.[0])
@@ -210,7 +296,8 @@ Deno.serve(async (req) => {
     const seccion = tipoDeHoja(h.nombre ?? '', data)
     if (!seccion) { ignoradas.push(h.nombre); continue }
     try {
-      const r = seccion === 'planilla' ? leerPlanilla(data) : leerSP(data)
+      const ctx = contextoFechas(data, h.nombre ?? '', cuerpo.archivo ?? '')
+      const r = seccion === 'planilla' ? leerPlanilla(data, ctx) : leerSP(data, ctx)
       if (!r.turnos.length) { ignoradas.push(h.nombre); continue }
       secciones.push({ seccion, hoja: h.nombre, desde: r.dias[0], hasta: r.dias[r.dias.length - 1], turnos: r.turnos })
     } catch (e) {
